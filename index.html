@@ -472,7 +472,7 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
 "use strict";
 /* ---------- ثوابت ---------- */
 const KEY = "warsha:data:v1";
-const VERSION = "1.4.2", BUILD = "12";
+const VERSION = "1.4.3", BUILD = "13";
 const CF_PROXY_KEY = "warsha:cloudflare-ai:proxy";
 const CF_SECRET_KEY = "warsha:cloudflare-ai:secret";
 const AIS = ["Muse", "ChatGPT", "عبقرينو (Instinct)", "أخرى"];
@@ -1531,7 +1531,7 @@ function renderImgLine(){
       ? "مفتاح " + providerName + " متسجل على جهازك ✓ — التوليد محتاج إنترنت."
       : "مفتاح " + providerName + " ناقص — اضغط «المفتاح» وحطّه الأول.";
 }
-async function cloudflareImageCall(prompt){
+async function cloudflareImageCall(prompt, extra){
   const raw=getCloudflareProxy();
   if(!raw) { const e=new Error("حط رابط البروكسي الأول — اتبع الخطوات"); e.code="cf-proxy-missing"; throw e; }
   const secret=getCloudflareSecret();
@@ -1539,10 +1539,16 @@ async function cloudflareImageCall(prompt){
   let endpoint;
   try{ endpoint=new URL(raw); if(endpoint.protocol !== "https:" && endpoint.hostname !== "localhost") throw new Error(); }
   catch(e){ const x=new Error("رابط البروكسي غلط — استخدم رابط HTTPS كامل"); x.code="cf-proxy-url"; throw x; }
-  const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),180000);
+  const payload={prompt,steps:4};
+  if(extra && typeof extra === "object"){
+    if(extra.topic) payload.topic=String(extra.topic);
+    if(extra.styleDesc) payload.styleDesc=String(extra.styleDesc);
+    if(extra.refImage) payload.refImage=String(extra.refImage);
+  }
+  const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),240000);
   let res;
   try{
-    res=await fetch(endpoint.href,{method:"POST",mode:"cors",headers:{"Content-Type":"application/json","x-warsha-key":secret},body:JSON.stringify({prompt,steps:4}),signal:ctrl.signal});
+    res=await fetch(endpoint.href,{method:"POST",mode:"cors",headers:{"Content-Type":"application/json","x-warsha-key":secret},body:JSON.stringify(payload),signal:ctrl.signal});
   }catch(e){
     if(e && e.name === "AbortError") throw new Error("الطلب اتأخر — اتأكد إن الوركر منشور وجرب تاني");
     throw new Error("رابط غلط أو الوركر مش منشور — راجع رابط Workers.dev واتأكد من اتصال الإنترنت");
@@ -1558,7 +1564,7 @@ async function cloudflareImageCall(prompt){
   const image=String((data && (data.image || data.dataURI || data.dataUrl)) || "");
   if(!image) throw new Error("الوركر رجع من غير صورة — راجع استجابة Workers AI");
   const dataUrl=/^data:image\//i.test(image) ? image : "data:" + String(data.mimeType || "image/jpeg") + ";base64," + image;
-  return {url:dataUrl,previewUrl:"",mimeType:data.mimeType || "image/jpeg"};
+  return {url:dataUrl,previewUrl:"",mimeType:data.mimeType || "image/jpeg",promptUsed:String((data && data.promptUsed) || ""),translated:!!(data && data.translated),refUsed:!!(data && data.refUsed)};
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -2108,10 +2114,11 @@ function stState(){
 function styleById(id){ return (state.styles || []).find(s => s.id === id); }
 function studioModel(id){ return STUDIO_MODELS.find(m => m.id === id) || STUDIO_MODELS[0]; }
 function studioPrompt(style, topic){
-  const L = [];
-  if(style && style.desc) L.push(String(style.desc).trim());
-  if(topic) L.push(String(topic).trim());
-  return L.join("\n\n");
+  const t = String(topic == null ? "" : topic).trim();
+  const d = style && style.desc ? String(style.desc).trim() : "";
+  if(!d) return t;
+  if(!t) return "ستايل بصري: " + d;
+  return "الموضوع (اللي في الصورة): " + t + "\n\nالستايل البصري (شكل وألوان وإضاءة بس — مش موضوع الصورة): " + d;
 }
 function normStyle(s){
   if(!s || !s.name) return null;
@@ -2270,7 +2277,7 @@ function renderStudioResult(){
       <button class="btn primary" data-act="ovDownload">تنزيل الصورة بالنص</button>
       <button class="btn sm quiet" data-act="ovReset">صورة تانية</button>
     </div>
-    <div class="studiohint">${esc(s.img.label || "صورة")}${s.img.fromUpload ? " · من جهازك" : ""}</div>
+    <div class="studiohint">${esc(s.img.label || "صورة")}${s.img.fromUpload ? " · من جهازك" : ""}${s.img.promptUsed ? `<br><span dir="ltr" style="display:inline-block;opacity:.7;font-size:11px">${esc(s.img.promptUsed)}</span>` : ""}</div>
   </div>`;
   const fs = $("#ovFont"); if(fs) fs.value = o.font === "system" ? "system" : "Cairo";
   drawOverlay();
@@ -2305,11 +2312,21 @@ async function urlToDataUrl(url){
     fr.readAsDataURL(b);
   });
 }
-async function studioImage(prompt, modelId){
+async function styleRefImage(style){
+  const src = style && style.img ? String(style.img) : "";
+  if(!src) return "";
+  try{
+    const d = /^data:/i.test(src) ? src : await urlToDataUrl(src);
+    return await shrinkImg(d, 768, 0.78);
+  }catch(e){ return ""; }
+}
+async function studioImage(topic, modelId, style){
   const m=studioModel(modelId);
+  const prompt=studioPrompt(style, topic);
   if(m.id === "cloudflare-ai"){
-    const r=await cloudflareImageCall(prompt);
-    return {url:r.url,dataUrl:r.url,label:"Cloudflare Workers AI — FLUX.1 schnell"};
+    const refImage=await styleRefImage(style);
+    const r=await cloudflareImageCall(prompt,{topic:String(topic||"").trim(),styleDesc:(style && style.desc) ? String(style.desc).trim() : "",refImage});
+    return {url:r.url,dataUrl:r.url,label:"Cloudflare Workers AI — FLUX.1 schnell",promptUsed:r.promptUsed||"",refUsed:!!r.refUsed};
   }
   const key=getKey(m.key), name=(PROVIDERS[m.key] || {}).name || m.key;
   if(!key) throw new Error("مفتاح " + name + " ناقص — اضغط «المفتاح» وحطه الأول");
@@ -2340,7 +2357,7 @@ async function studioGen(){
   const t0=Date.now(), timer=setInterval(()=>{ if(stEl) stEl.textContent="بيولّد… ("+arNum(Math.floor((Date.now()-t0)/1000))+" ثانية)"; },1000);
   try{
     const folder=await studioFolderTarget(true);
-    const r=await studioImage(studioPrompt(style,topic),modelId);
+    const r=await studioImage(topic,modelId,style);
     s.img=r; renderStudioResult();
     const saved=await downloadStudioImage(r.dataUrl || r.url,folder);
     const where=saved.folder ? " في المجلد المختار" : " في تنزيلات المتصفح";
@@ -2374,7 +2391,7 @@ async function studioBatchRun(){
       s.batch[i].st="run"; renderBatchList();
       if(stEl) stEl.textContent="الدفعة: "+arNum(i+1)+" من "+arNum(s.batch.length);
       try{
-        const r=await studioImage(studioPrompt(style,s.batch[i].text),modelId);
+        const r=await studioImage(s.batch[i].text,modelId,style);
         s.batch[i].img=r;
         const saved=await downloadStudioImage(r.dataUrl || r.url,folder);
         s.batch[i].name=saved.name; s.batch[i].st="done";
@@ -2394,16 +2411,33 @@ function styleForm(sp){
   openModal(`<div class="mh"><h3>${isNew ? "ستايل جديد" : "تعديل الستايل"}</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
     <div class="mb">
       <div class="field"><label>اسم الستايل</label><input type="text" id="stName" value="${esc(d.name)}" placeholder="مثال: إمساكية ذهبية"></div>
-      <div class="field"><label>الوصف التفصيلي</label><textarea id="stDesc" rows="6" spellcheck="false" placeholder="الألوان، الشكل، الإضاءة، نوع الخطوط، الخلفية، الإطار… الوصف ده بيتحط قبل كل موضوع.">${esc(d.desc)}</textarea></div>
+      <div class="field"><label>الوصف التفصيلي</label><textarea id="stDesc" rows="6" spellcheck="false" placeholder="الألوان، الشكل، الإضاءة، نوع الخطوط، الخلفية، الإطار… الوصف ده بيتحط بعد الموضوع كإرشاد ستايل، مش كموضوع.">${esc(d.desc)}</textarea></div>
       <div class="field"><label>صورة مرجعية (اختياري)</label>
         <div class="row" style="gap:8px"><button class="btn sm" data-act="stPickImg">اختار صورة</button><button class="btn sm quiet" data-act="stClearImg">شيل الصورة</button></div>
         <div id="stImgPrev" style="margin-top:10px"></div>
       </div>
-      <p class="muted small" style="margin:0">الستايلات بتتخزن على جهازك بس، ومش بتتحفظ في النسخة الاحتياطية.</p>
+      <p class="muted small" style="margin:0">الستايلات بتتخزن على جهازك بس، ومش بتتحفظ في النسخة الاحتياطية. الصورة المرجعية بتتبعت لـCloudflare وقت التوليد بـWorkers AI بس، عشان يشوف ستايلها.</p>
     </div>
     <div class="mf"><button class="btn primary" data-act="saveStyle" data-id="${sp ? sp.id : ""}">حفظ الستايل</button><button class="btn quiet" data-act="closeModal">إلغاء</button></div>
     <input type="file" id="stImgFile" accept="image/*" hidden>`);
   renderStyleImgPrev();
+  const fi = $("#stImgFile");
+  if(fi) fi.addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if(!file) return;
+    if(!/^image\//.test(file.type)){ toast("الملف لازم يكون صورة"); return; }
+    if(file.size > 20 * 1024 * 1024){ toast("الصورة كبيرة — الحد ٢٠ ميجا"); return; }
+    const fr = new FileReader();
+    fr.onload = async () => {
+      const shrunk = await shrinkImg(fr.result, 1200, 0.8);
+      ui.styleImg = shrunk;
+      renderStyleImgPrev();
+      toast("الصورة المرجعية اتحطت — اضغط «حفظ الستايل»");
+    };
+    fr.onerror = () => toast("مش قادر أقرا الصورة");
+    fr.readAsDataURL(file);
+  });
   const f = $("#stName"); if(f) f.focus();
 }
 function renderStyleImgPrev(){
