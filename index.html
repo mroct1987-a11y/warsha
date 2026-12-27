@@ -28,6 +28,7 @@ button{cursor:pointer}
 a{color:var(--accent)}
 h1,h2,h3,h4{margin:0;line-height:1.35}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+[hidden]{display:none !important}
 /* header */
 .top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;gap:12px;min-height:66px}
@@ -214,6 +215,14 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
 
 /* الشات */
 .chathead{margin:18px 0 12px}
+.olk{display:inline-flex;flex-direction:column;gap:6px;margin-top:8px;font-size:12.5px;font-weight:700;text-decoration:none}
+.olk img{width:132px;height:auto;border-radius:10px;border:1px solid var(--line);display:block;background:#fff}
+.genout{margin-bottom:14px}
+.genout img,.genout video{width:100%;max-width:420px;border-radius:12px;border:1px solid var(--line);display:block;background:#fff}
+.genout .row{margin-top:10px}
+.capwarn{color:#b23a1f;font-weight:700;font-size:12.5px;margin-top:8px;line-height:1.5}
+[data-theme=dark] .capwarn{color:#ff9c7d}
+@media(max-width:560px){ #chatProvider,#chatModel{min-width:0;flex:1 1 40%} }
 .chatlog{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;scroll-margin-bottom:90px}
 .msg{padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:var(--surface);max-width:92%;min-width:150px}
 .msg.me{align-self:flex-start;background:var(--soft);border-color:var(--line)}
@@ -269,6 +278,7 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
       <textarea id="svcPrompt" rows="3" spellcheck="false" placeholder="اكتب أو الصق البرومبت هنا… وبعدها اضغط على البرنامج اللي عايز تشتغل فيه"></textarea>
       <div class="chips" id="types"></div>
       <div class="muted small" id="typehint" style="margin-top:9px"></div>
+      <div class="muted small" style="margin-top:4px">الكروت دي بتفتح مواقع البرامج في تاب جديد — اللي بيشتغل جوه البرنامج في تاب «اكتب».</div>
     </div>
     <div class="grid sgrid" id="sgrid"></div>
     <div class="row" style="margin:16px 0 10px">
@@ -279,19 +289,55 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
   </section>
   <section id="view-chat" hidden>
     <div class="card pad chathead">
-      <div class="row wrap-r">
-        <h4 style="font-size:17px">اكتب مع Gemini</h4>
+      <div class="seg" id="chatMode" style="margin-bottom:12px">
+        <button type="button" class="on" data-mode="chat">شات</button>
+        <button type="button" data-mode="img">توليد صور</button>
+      </div>
+      <div class="row wrap-r" id="chatHeadRow">
+        <h4 style="font-size:17px">اكتب مع <span id="chatProvName">Gemini</span></h4>
         <span class="sp"></span>
-        <select id="chatModel" aria-label="الموديل" style="width:auto;min-width:150px">
-          <option value="fast">سريع</option>
-          <option value="strong">أقوى</option>
+        <select id="chatProvider" aria-label="المزوّد" style="width:auto;min-width:132px">
+          <option value="gemini">Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="qwen">Qwen</option>
         </select>
+        <select id="chatModel" aria-label="الموديل" style="width:auto;min-width:170px"></select>
         <button class="btn sm" data-act="keySettings"><span id="i-key"></span> المفتاح</button>
+      </div>
+      <div class="field" id="chatManualWrap" hidden style="margin-top:10px">
+        <label>اسم الموديل (اكتبه زي ما المزوّد بيسميه)</label>
+        <input type="text" id="chatModelManual" placeholder="مثال: meta-llama/llama-3.3-70b-instruct" autocomplete="off" spellcheck="false" dir="ltr">
       </div>
       <div class="muted small" id="chatKeyLine" style="margin-top:8px"></div>
     </div>
     <div id="chatlog" class="chatlog"></div>
-    <div class="card pad composer">
+    <div id="imgPanel" hidden>
+      <div class="card pad">
+        <div class="row wrap-r" style="gap:10px">
+          <h4 style="font-size:16px">توليد صورة أو فيديو</h4>
+          <span class="sp"></span>
+          <select id="imgModel" aria-label="موديل التوليد" style="width:auto;min-width:200px">
+            <option value="cogview-3-flash">CogView-3-Flash — مجاني (صور)</option>
+            <option value="glm-image">GLM-Image (صور)</option>
+            <option value="cogvideox-flash">CogVideoX-Flash — فيديو (بطيء)</option>
+            <option value="cogvideox-3">CogVideoX-3 — فيديو (بطيء)</option>
+          </select>
+          <button class="btn sm" data-act="keySettingsImg"><span id="i-key2"></span> المفتاح</button>
+        </div>
+        <div class="field" style="margin-top:12px"><label>الوصف</label><textarea id="imgPrompt" rows="3" spellcheck="false" placeholder="اكتب وصف الصورة… مثال: إمساكية رمضان بخلفية كحلي وإطار ذهبي"></textarea></div>
+        <div class="row wrap-r" style="margin-top:12px;gap:8px">
+          <button class="btn primary" data-act="genImage" id="btnGen">ولّد</button>
+          <span class="sp"></span>
+          <span class="muted small">بمفتاح Zhipu — الموديلات المجانية ليها حدود يومية</span>
+        </div>
+        <div class="muted small" id="imgStatus" style="margin-top:10px"></div>
+        <div class="muted small" id="imgKeyLine" style="margin-top:6px"></div>
+      </div>
+      <div id="imgOut"></div>
+    </div>
+    <div class="card pad composer" id="composer">
       <div id="attachPreview"></div>
       <textarea id="chatInput" rows="3" spellcheck="false" placeholder="اكتب طلبك هنا… وارفق صورة أو فيديو لو محتاج"></textarea>
       <div class="row" style="margin-top:10px;gap:8px">
@@ -334,11 +380,14 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
 "use strict";
 /* ---------- ثوابت ---------- */
 const KEY = "warsha:data:v1";
-const VERSION = "1.2.1", BUILD = "4";
+const VERSION = "1.3.0", BUILD = "5";
 const AIS = ["Muse", "ChatGPT", "عبقرينو (Instinct)", "أخرى"];
 const VERDICTS = [["acc","مقبول"],["edit","محتاج تعديل"],["rej","مرفوض"]];
 const VNAME = {acc:"مقبول", edit:"محتاج تعديل", rej:"مرفوض"};
 const DAY = 864e5;
+/* مزودو الشات — لازم يتعرفوا قبل load() عشان normalize يستخدمهم */
+const PROV_IDS = ["gemini","groq","openrouter","deepseek","qwen"];
+const KEY_LIST = ["gemini","groq","openrouter","deepseek","qwen","zhipu"];
 
 const ICON = {
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -525,14 +574,16 @@ function seed(){
 
 /* ---------- الحالة والتخزين ---------- */
 let state = load();
-const ui = {screen:"services", filter:"active", q:"", pid:null, tab:"prompt", taskEdit:false, att:null, sending:false};
+const ui = {screen:"services", filter:"active", q:"", pid:null, tab:"prompt", taskEdit:false, att:null, sending:false, chatMode:"chat", img:null, imgBusy:false, keyProv:"gemini"};
 
 function load(){
   try{
     const raw = localStorage.getItem(KEY);
     if(raw) return normalize(JSON.parse(raw));
   }catch(e){}
-  const s = {projects:seed(), services:DEFAULT_SERVICES.map(normService), prompt:"", svcType:"all", chat:[], chatModel:"fast", lastBackupAt:null, theme:"light"};
+  const s = {projects:seed(), services:DEFAULT_SERVICES.map(normService), prompt:"", svcType:"all", chat:[], chatProvider:"gemini",
+    chatModels:{gemini:"gemini-helium", groq:"llama-3.1-8b-instant", openrouter:"nvidia/nemotron-3.5-super-vl:free", deepseek:"deepseek-flash", qwen:"qwen3.8-flash"},
+    chatManual:{gemini:"", groq:"", openrouter:"", deepseek:"", qwen:""}, chatManualOn:{gemini:false, groq:false, openrouter:false, deepseek:false, qwen:false}, lastBackupAt:null, theme:"light"};
   try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
@@ -542,9 +593,31 @@ function normalize(d){
     services:(Array.isArray(d.services)?d.services:DEFAULT_SERVICES).map(normService).filter(x => x && x.id !== "muse"),
     prompt: typeof d.prompt==="string"?d.prompt:"", svcType: TYPES.indexOf(d.svcType)>=0?d.svcType:"all",
     chat: (Array.isArray(d.chat)?d.chat:[]).filter(m => m && (m.role==="user"||m.role==="model"||m.role==="error")).map(m => ({id:m.id||uid(), role:m.role, text:String(m.text||""), model:m.model||"", ts:m.ts||Date.now(), att:m.att||null})).slice(-60),
-    chatModel: d.chatModel==="strong"?"strong":"fast"};
+    chatProvider: PROV_IDS.indexOf(d.chatProvider)>=0 ? d.chatProvider : "gemini",
+    chatModels: normModels(d.chatModels, d.chatModel),
+    chatManual: normManual(d.chatManual),
+    chatManualOn: normManualOn(d.chatManualOn)};
   s.projects = s.projects.map(normProject).filter(Boolean);
   return s;
+}
+function normModels(src, legacy){
+  const out = {gemini:"gemini-helium", groq:"llama-3.1-8b-instant", openrouter:"nvidia/nemotron-3.5-super-vl:free", deepseek:"deepseek-flash", qwen:"qwen3.8-flash"};
+  if(src && typeof src === "object"){
+    PROV_IDS.forEach(k => { if(typeof src[k] === "string" && src[k].trim()) out[k] = src[k].trim(); });
+  }else if(typeof legacy === "string"){
+    out.gemini = legacy === "strong" ? "gemini-4-carbon" : "gemini-helium";
+  }
+  return out;
+}
+function normManual(src){
+  const out = {gemini:"", groq:"", openrouter:"", deepseek:"", qwen:""};
+  if(src && typeof src === "object") PROV_IDS.forEach(k => { if(typeof src[k] === "string") out[k] = src[k]; });
+  return out;
+}
+function normManualOn(src){
+  const out = {gemini:false, groq:false, openrouter:false, deepseek:false, qwen:false};
+  if(src && typeof src === "object") PROV_IDS.forEach(k => { out[k] = !!src[k]; });
+  return out;
 }
 function normProject(p){
   if(!p || !p.name) return null;
@@ -727,7 +800,9 @@ function outputsHTML(p){
       <div class="body">
         <div class="meta"><b style="color:var(--ink)">${esc(o.ai)}</b><span>·</span><span>${dateFromISO(o.date) || arDate(o.at)}</span></div>
         <div class="desc">${esc(o.desc)}</div>
-        ${o.link ? `<div class="lk">${/^https?:/i.test(o.link) ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.link)}</a>` : esc(o.link)}</div>` : ""}
+        ${o.link ? (isImgLink(o.link)
+          ? `<a class="olk" href="${esc(o.link)}" target="_blank" rel="noopener"><img src="${esc(o.link)}" alt="" loading="lazy"><span>افتح الصورة</span></a>`
+          : `<div class="lk">${/^https?:/i.test(o.link) ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.link)}</a>` : esc(o.link)}</div>`) : ""}
       </div>
       <button class="icon-btn" data-act="delOutput" data-id="${o.id}" title="حذف المخرج" aria-label="حذف المخرج">${ICON.trash}</button>
     </div>`).join("") : `<div class="empty card small">مفيش مخرجات مسجلة لسه.</div>`}`;
@@ -816,7 +891,8 @@ function aboutModal(){
 function exportData(){
   const payload = {app:"warsha", version:VERSION, build:BUILD, exportedAt:new Date().toISOString(),
     projects:state.projects, services:state.services, prompt:state.prompt, svcType:state.svcType,
-    chat:state.chat, chatModel:state.chatModel};
+    chat:state.chat, chatProvider:state.chatProvider, chatModels:state.chatModels,
+    chatManual:state.chatManual, chatManualOn:state.chatManualOn};
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -843,11 +919,15 @@ async function importFile(file){
     prompt: (raw && typeof raw.prompt === "string") ? raw.prompt : state.prompt,
     svcType: (raw && raw.svcType) ? raw.svcType : state.svcType,
     chat: (raw && Array.isArray(raw.chat)) ? raw.chat : state.chat,
-    chatModel: (raw && raw.chatModel) ? raw.chatModel : state.chatModel,
+    chatProvider: (raw && PROV_IDS.indexOf(raw.chatProvider)>=0) ? raw.chatProvider : state.chatProvider,
+    chatModels: normModels(raw && raw.chatModels, raw && raw.chatModel),
+    chatManual: normManual(raw && raw.chatManual),
+    chatManualOn: normManualOn(raw && raw.chatManualOn),
     lastBackupAt: Date.now(), theme: state.theme
   });
   state.projects = n.projects; state.services = n.services; state.prompt = n.prompt; state.svcType = n.svcType;
-  state.chat = n.chat; state.chatModel = n.chatModel;
+  state.chat = n.chat; state.chatProvider = n.chatProvider; state.chatModels = n.chatModels;
+  state.chatManual = n.chatManual; state.chatManualOn = n.chatManualOn;
   state.lastBackupAt = Date.now(); ui.pid = null;
   save(); closeModal(); renderHome(); toast("تم الاستيراد");
 }
@@ -879,21 +959,40 @@ document.addEventListener("click", async e => {
     if(act === "confirmOk"){ const r = confirmResolve; confirmResolve = null; closeModal(); if(r) r(true); return; }
     if(act === "theme"){ state.theme = state.theme === "dark" ? "light" : "dark"; save(); applyTheme(); return; }
     if(act === "keySettings") return keyModal();
+    if(act === "keySettingsImg") return keyModal("zhipu");
+    if(act === "pickProv"){
+      if(KEY_LIST.indexOf(id) >= 0){
+        if(PROV_IDS.indexOf(id) >= 0){ state.chatProvider = id; save(); }
+        keyModal(id);
+      }
+      return;
+    }
+    if(act === "genImage") return genImage();
+    if(act === "saveImg") return saveImgModal();
+    if(act === "saveImgTo"){
+      const r = ui.img, p2 = proj($("#svProject").value);
+      if(!r || !p2) return;
+      const desc = ($("#svDesc").value || "").trim() || r.prompt.slice(0,240);
+      const vd = ($("#svVerdict .on") || {}).dataset;
+      p2.outputs.push({id:uid(), ai:"Zhipu — " + (IMG_LABEL[r.model] || r.model), date: todayISO(), desc, link: r.url, verdict: vd ? vd.v : "acc", at: Date.now()});
+      touch(p2); closeModal(); toast("اتحفظ في «" + p2.name + "»");
+      return;
+    }
     if(act === "saveKey"){
       const v = ($("#keyInput").value || "").trim();
       if(!v){ toast("الصق المفتاح الأول"); return; }
-      setKey(v); const st = $("#keyStatus"); if(st) st.textContent = "المفتاح متسجل على الجهاز ✓";
+      setKey(v, ui.keyProv); const st = $("#keyStatus"); if(st) st.textContent = "المفتاح متسجل على الجهاز ✓";
       renderKeyLine(); toast("اتحفظ المفتاح على الجهاز");
       return;
     }
-    if(act === "clearKey"){ setKey(""); const st = $("#keyStatus"); if(st) st.textContent = "اتمسح — لسه مفيش مفتاح"; renderKeyLine(); toast("اتمسح المفتاح"); return; }
+    if(act === "clearKey"){ setKey("", ui.keyProv); const st = $("#keyStatus"); if(st) st.textContent = "اتمسح — لسه مفيش مفتاح"; renderKeyLine(); toast("اتمسح المفتاح"); return; }
     if(act === "testKey"){
-      const v = ($("#keyInput").value || "").trim() || getKey();
+      const v = ($("#keyInput").value || "").trim() || getKey(ui.keyProv);
       if(!v){ toast("حط المفتاح الأول"); return; }
       const st = $("#keyStatus"); if(st) st.textContent = "بجرّب المفتاح…";
       try{
-        await callGemini(MODELS.fast.id, [{role:"user", parts:[{text:"قول: تمام"}]}], v, 45000);
-        setKey(v); if(st) st.textContent = "المفتاح شغال ✓"; renderKeyLine(); toast("المفتاح شغال ✓");
+        await testProviderKey(ui.keyProv, v);
+        setKey(v, ui.keyProv); if(st) st.textContent = "المفتاح شغال ✓"; renderKeyLine(); toast("المفتاح شغال ✓");
       }catch(err){ if(st) st.textContent = err.message; toast(err.message); }
       return;
     }
@@ -1117,7 +1216,7 @@ function renderServiceCards(){
         </div>
       </div>
       <div class="stypes">${s.types.map(x => `<span class="sbadge ${x===t?"on":""}">${x}</span>`).join("")}</div>
-      <div class="sgo">${ICON.spark} افتح${s.uses ? " · استخدمته " + arNum(s.uses) + " مرة" : ""}</div>
+      <div class="sgo">${ICON.link} افتح بره${s.uses ? " · استخدمته " + arNum(s.uses) + " مرة" : ""}</div>
     </article>`;
   }).join("");
 }
@@ -1157,34 +1256,220 @@ function serviceForm(s){
 }
 
 
-/* ---------- الشات (Gemini API) ---------- */
-const CHAT_KEY = "warsha:key:v1";
-const MODELS = {fast:{id:"gemini-helium", label:"سريع"}, strong:{id:"gemini-4-carbon", label:"أقوى"}};
-function getKey(){ try{ return localStorage.getItem(CHAT_KEY) || ""; }catch(e){ return ""; } }
-function setKey(v){ try{ if(v) localStorage.setItem(CHAT_KEY, v); else localStorage.removeItem(CHAT_KEY); }catch(e){} }
+/* ---------- الشات: مزودين ---------- */
+const PROVIDERS = {
+  gemini: {name:"Gemini", keyHint:"AIza…", keyUrl:"https://aistudio.google.com/apikey",
+    models:[{id:"gemini-helium", label:"سريع (Helium)", img:true, vid:true},
+            {id:"gemini-4-carbon", label:"أقوى (Carbon)", img:true, vid:true}]},
+  groq: {name:"Groq", keyHint:"gsk_…", keyUrl:"https://console.groq.com/keys",
+    models:[{id:"llama-3.1-8b-instant", label:"Llama 3.1 8B — سريع"},
+            {id:"llama-3.3-70b-versatile", label:"Llama 3.3 70B"},
+            {id:"openai/gpt-oss-120b", label:"GPT-OSS 120B"},
+            {id:"qwen/qwen3.8-27b", label:"Qwen 3.8 27B — بياخد صور", img:true}]},
+  openrouter: {name:"OpenRouter", keyHint:"sk-or-v1-…", keyUrl:"https://openrouter.ai/keys",
+    models:[{id:"nvidia/nemotron-3.5-super-vl:free", label:"Nemotron 3.5 Super VL — مجاني · بياخد صور", img:true},
+            {id:"google/gemma-4-31b-it:free", label:"Gemma 4 31B — مجاني · بياخد صور", img:true},
+            {id:"nvidia/nemotron-3-ultra-550b-a55b:free", label:"Nemotron 3 Ultra 550B — مجاني"},
+            {id:"z-ai/glm-5.3:free", label:"GLM 5.3 — مجاني"},
+            {id:"liquid/lfm-3-1.7b:free", label:"LFM 3 1.7B — مجاني وسريع"},
+            {id:"particle-ai/particle-1:free", label:"Particle 1 — مجاني · بياخد صور", img:true}]},
+  deepseek: {name:"DeepSeek", keyHint:"sk-…", keyUrl:"https://platform.deepseek.com/api_keys",
+    models:[{id:"deepseek-flash", label:"DeepSeek Flash — سريع · بياخد صور", img:true},
+            {id:"deepseek-v4-pro", label:"DeepSeek V4 Pro — أقوى"}]},
+  qwen: {name:"Qwen (DashScope)", keyHint:"sk-…", keyUrl:"https://bailian.console.alibabacloud.com/",
+    models:[{id:"qwen3.8-flash", label:"Qwen 3.8 Flash — سريع"},
+            {id:"qwen3.7-plus", label:"Qwen 3.7 Plus"},
+            {id:"qwen4-max", label:"Qwen 4 Max — أقوى"},
+            {id:"qwen3.8-omni-flash", label:"Qwen 3.8 Omni Flash — بياخد صور", img:true}]},
+  zhipu: {name:"Zhipu (صور)", keyHint:"…", keyUrl:"https://open.bigmodel.cn/usercenter/apikeys", models:[]}
+};
+const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
+const QWEN_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions";
+const COMPAT_URL = {groq:"https://api.groq.com/openai/v1/chat/completions", openrouter:"https://openrouter.ai/api/v1/chat/completions", deepseek:DEEPSEEK_URL, qwen:QWEN_URL};
+const ZHIPU_BASE = "https://open.bigmodel.cn/api/paas/v4";
+const IMG_LABEL = {"cogview-3-flash":"CogView-3-Flash", "glm-image":"GLM-Image", "cogvideox-flash":"CogVideoX-Flash", "cogvideox-3":"CogVideoX-3"};
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
+const KEY_PREFIX = "warsha:key:";
+const LEGACY_KEY = "warsha:key:v1";
+function prov(){ return PROVIDERS[state.chatProvider] || PROVIDERS.gemini; }
+function getKey(p){ p = p || state.chatProvider || "gemini"; try{ return localStorage.getItem(KEY_PREFIX + p) || ""; }catch(e){ return ""; } }
+function setKey(v, p){ p = p || state.chatProvider || "gemini"; try{ if(v) localStorage.setItem(KEY_PREFIX + p, v); else localStorage.removeItem(KEY_PREFIX + p); }catch(e){} }
+function migrateKeys(){
+  try{
+    const old = localStorage.getItem(LEGACY_KEY);
+    if(old && !localStorage.getItem(KEY_PREFIX + "gemini")) localStorage.setItem(KEY_PREFIX + "gemini", old);
+    if(old) localStorage.removeItem(LEGACY_KEY);
+  }catch(e){}
+}
+function manualOn(){ return !!(state.chatManualOn && state.chatManualOn[state.chatProvider]); }
+function curModel(){
+  const p = prov();
+  if(manualOn()){
+    const id = String((state.chatManual || {})[state.chatProvider] || "").trim();
+    return {id: id, label: id || "موديل يدوي", img:false, vid:false, manual:true};
+  }
+  const id = (state.chatModels || {})[state.chatProvider];
+  return p.models.find(m => m.id === id) || p.models[0];
+}
+function modelLabel(){ const m = curModel(); return prov().name + " — " + m.label; }
+const isImgLink = u => /^data:image\//i.test(String(u)) || /\.(png|jpe?g|webp|gif)(\?|#|$)/i.test(String(u));
+function capWarn(att, m){
+  if(!att) return "";
+  if(att.kind === "image" && !m.img) return "الموديل ده مش بياخد صور — اختار موديل مكتوب عليه «بياخد صور»، أو حوّل على Gemini.";
+  if(att.kind === "video" && !m.vid) return "الفيديو بيشتغل مع Gemini بس — شيل الفيديو أو غيّر المزوّد.";
+  return "";
+}
 function fmtSize(n){
   if(!n) return "";
   if(n < 1024) return arNum(n) + " بايت";
   if(n < 1048576) return arNum(Math.round(n/1024)) + " ك.ب";
   return arNum(Math.round(n/1048576)) + " م.ب";
 }
-function modelLabel(){ const m = MODELS[state.chatModel] || MODELS.fast; return "Gemini — " + m.label; }
 function renderChat(){
   ui.screen = "chat";
   syncChrome(); applyTheme();
-  const sel = $("#chatModel"); if(sel) sel.value = state.chatModel || "fast";
-  renderChatLog(); renderAttachPreview(); renderKeyLine();
+  const img = ui.chatMode === "img";
+  $$("#chatMode button").forEach(b => b.classList.toggle("on", (b.dataset.mode === "img") === img));
+  const row = $("#chatHeadRow"); if(row) row.hidden = img;
+  const mw = $("#chatManualWrap"); if(mw && img) mw.hidden = true;
+  const log = $("#chatlog"); if(log) log.hidden = img;
+  const comp = $("#composer"); if(comp) comp.hidden = img;
+  const pan = $("#imgPanel"); if(pan) pan.hidden = !img;
+  const kl = $("#chatKeyLine"); if(kl) kl.hidden = img;
+  if(img){ renderImgLine(); return; }
+  renderProviderUI(); renderChatLog(); renderAttachPreview(); renderKeyLine();
+}
+function renderImgLine(){
+  const el = $("#imgKeyLine");
+  if(el) el.textContent = (getKey("zhipu") ? "مفتاح Zhipu متسجل ✓ — " : "لسه مفيش مفتاح Zhipu — اضغط «المفتاح». ") +
+    "التوليد محتاج إنترنت، والنتيجة بتتحفظ كمخرج في أي مشروع.";
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function zhipuCall(path, opt, key, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 180000);
+  let res;
+  try{
+    res = await fetch(ZHIPU_BASE + path, Object.assign({}, opt, {headers: Object.assign({"Content-Type":"application/json", Authorization:"Bearer " + key}, (opt && opt.headers) || {}), signal: ctrl.signal}));
+  }catch(e){
+    clearTimeout(timer);
+    if(e && e.name === "AbortError") throw new Error("الطلب خد وقت طويل — جرّب تاني");
+    throw new Error("مفيش اتصال بالإنترنت — التوليد محتاج نت");
+  }
+  clearTimeout(timer);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if(data && data.error){
+    const c = String((data.error.code) || "");
+    const msg = String(data.error.message || "");
+    if(c === "401" || /token|key|auth/i.test(msg)) throw new Error("مفتاح Zhipu مش صح — راجع المفتاح من زر «المفتاح»");
+    if(c === "429" || /rate|limit|quota|额度/i.test(msg)) throw new Error("خلصت حصة Zhipu دلوقتي — استنى شوية");
+    if(/1301|sensitive|审核|filter/i.test(c + msg)) throw new Error("الوصف اترفض من فلتر المحتوى — جرّب صياغة تانية");
+    throw new Error("Zhipu رد بخطأ" + (c ? " (" + c + ")" : "") + (msg ? ": " + msg.slice(0,120) : ""));
+  }
+  if(!res.ok) throw new Error(mapApiError(res.status, "", "Zhipu"));
+  return data || {};
+}
+async function genImage(){
+  if(ui.imgBusy) return;
+  const prompt = ($("#imgPrompt").value || "").trim();
+  if(!prompt){ toast("اكتب وصف الأول"); const el = $("#imgPrompt"); if(el) el.focus(); return; }
+  const key = getKey("zhipu");
+  if(!key){ keyModal("zhipu"); toast("حط مفتاح Zhipu الأول"); return; }
+  const model = ($("#imgModel").value || "cogview-3-flash");
+  const isVideo = /^cogvideox/.test(model);
+  ui.imgBusy = true;
+  const btn = $("#btnGen"); if(btn){ btn.disabled = true; btn.textContent = "بيولّد…"; }
+  const st = $("#imgStatus"); const out = $("#imgOut");
+  if(out) out.innerHTML = "";
+  if(st) st.textContent = isVideo ? "بجهّز الفيديو… ده بياخد دقيقة أو أكتر" : "بولّد الصورة…";
+  try{
+    let url = "";
+    if(isVideo){
+      const r = await zhipuCall("/videos/generations", {method:"POST", body: JSON.stringify({model, prompt})}, key, 60000);
+      const id = r && r.id;
+      if(!id) throw new Error("مفيش رقم مهمة من Zhipu — جرّب تاني");
+      const t0 = Date.now();
+      while(Date.now() - t0 < 240000){
+        await sleep(5000);
+        if(st) st.textContent = "لسه بيولّد… (" + arNum(Math.round((Date.now() - t0) / 1000)) + " ثانية)";
+        const rr = await zhipuCall("/async-result/" + encodeURIComponent(id), {method:"GET"}, key, 30000);
+        const s2 = rr && rr.task_status;
+        if(s2 === "SUCCESS"){
+          const v = rr.video_result && rr.video_result[0];
+          url = (v && (v.url || v.cover_image_url)) || "";
+          break;
+        }
+        if(s2 === "FAIL") throw new Error("توليد الفيديو فشل — جرّب وصف أبسط");
+      }
+      if(!url) throw new Error("الفيديو خد وقت أطول من ٤ دقايق — جرّب تاني");
+    }else{
+      const r = await zhipuCall("/images/generations", {method:"POST", body: JSON.stringify({model, prompt})}, key, 120000);
+      const d = r && r.data && r.data[0];
+      url = (d && (d.url || (d.b64_json ? "data:image/png;base64," + d.b64_json : ""))) || "";
+      if(!url) throw new Error("مفيش صورة رجعت من Zhipu — جرّب تاني");
+    }
+    ui.img = {url, kind: isVideo ? "video" : "image", model, prompt};
+    if(st) st.textContent = "خلص ✓";
+    renderImgResult();
+  }catch(err){
+    if(st) st.textContent = (err && err.message) ? err.message : "حصل خطأ";
+  }finally{
+    ui.imgBusy = false;
+    const b2 = $("#btnGen"); if(b2){ b2.disabled = false; b2.textContent = "ولّد"; }
+  }
+}
+function renderImgResult(){
+  const out = $("#imgOut"), r = ui.img;
+  if(!out) return;
+  if(!r){ out.innerHTML = ""; return; }
+  out.innerHTML = `<div class="card pad genout">
+    ${r.kind === "video" ? `<video src="${esc(r.url)}" controls playsinline></video>` : `<img src="${esc(r.url)}" alt="">`}
+    <div class="muted small" style="margin-top:8px">${esc(r.prompt.slice(0,180))}</div>
+    <div class="row wrap-r">
+      <button class="btn primary sm" data-act="saveImg">${ICON.folder} حفظ كمخرج</button>
+      <a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${ICON.link} افتح في تاب</a>
+    </div>
+  </div>`;
+}
+function saveImgModal(){
+  const r = ui.img;
+  if(!r){ toast("ولّد حاجة الأول"); return; }
+  if(!state.projects.length){ toast("مفيش مشاريع — اعمل مشروع الأول"); return; }
+  const def = ui.pid || state.projects[0].id;
+  openModal(`<div class="mh"><h3>حفظ كمخرج</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+    <div class="mb">
+      <div class="field"><label>المشروع</label><select id="svProject">${state.projects.map(p => `<option value="${p.id}" ${p.id === def ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>الوصف اللي هيتسجل</label><textarea id="svDesc" rows="3">${esc(r.prompt.slice(0,240))}</textarea></div>
+      <div class="field"><label>الحكم</label><div class="seg" id="svVerdict"><button type="button" class="on" data-v="acc">مقبول</button><button type="button" data-v="edit">محتاج تعديل</button><button type="button" data-v="rej">مرفوض</button></div></div>
+    </div>
+    <div class="mf"><button class="btn primary" data-act="saveImgTo">حفظ</button><button class="btn quiet" data-act="closeModal">إلغاء</button></div>`);
+}
+function renderProviderUI(){
+  const p = prov(), m = curModel();
+  const pn = $("#chatProvName"); if(pn) pn.textContent = p.name;
+  const ps = $("#chatProvider"); if(ps) ps.value = state.chatProvider;
+  const ms = $("#chatModel");
+  if(ms){
+    ms.innerHTML = p.models.map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("") +
+      `<option value="__manual">موديل تاني (اكتبه بنفسك)</option>`;
+    ms.value = m.manual ? "__manual" : m.id;
+  }
+  const mw = $("#chatManualWrap"); if(mw) mw.hidden = !m.manual;
+  const mi = $("#chatModelManual"); if(mi && m.manual) mi.value = m.id;
 }
 function renderKeyLine(){
-  const has = !!getKey();
+  const p = prov(), has = !!getKey();
   const line = $("#chatKeyLine");
-  if(line) line.textContent = (has ? "المفتاح متسجل على جهازك ✓ — " : "لسه مفيش مفتاح — اضغط «المفتاح» وحطّه مرة واحدة. ") +
-    "الاستهلاك على حسابك في جوجل، والشات محتاج إنترنت.";
+  if(!line) return;
+  line.textContent = (has ? "مفتاح " + p.name + " متسجل على جهازك ✓ — " : "لسه مفيش مفتاح لـ" + p.name + " — اضغط «المفتاح» وحطّه مرة واحدة. ") +
+    "الاستهلاك على حسابك عند المزوّد، والشات محتاج إنترنت.";
 }
 function renderChatLog(){
   const log = $("#chatlog"); if(!log) return;
   if(!state.chat.length && !ui.sending){
-    log.innerHTML = `<div class="empty card">${ICON.spark}<div><b>ابدأ أول طلب</b></div><div class="small">اكتب طلبك، ارفق صورة أو فيديو لو محتاج، وابعته لـGemini من غير ما تسيب البرنامج.</div></div>`;
+    log.innerHTML = `<div class="empty card">${ICON.spark}<div><b>ابدأ أول طلب</b></div><div class="small">اختار المزوّد والموديل من فوق، اكتب طلبك، ارفق صورة لو الموديل بياخدها، وابعته من غير ما تسيب البرنامج.</div></div>`;
     return;
   }
   log.innerHTML = state.chat.map(m => {
@@ -1205,17 +1490,30 @@ function renderAttachPreview(){
   const box = $("#attachPreview"); if(!box) return;
   const a = ui.att;
   if(!a){ box.innerHTML = ""; return; }
+  const warn = capWarn(a, curModel());
   box.innerHTML = `<div class="att">
     <div class="attthumb">${a.kind === "image" ? `<img src="${a.dataUrl}" alt="">` : `<video src="${a.dataUrl}" muted playsinline preload="metadata"></video>`}</div>
     <div class="attmeta"><b>${esc(a.name)}</b><span>${esc(a.kind === "image" ? "صورة" : "فيديو")} · ${fmtSize(a.size)}</span></div>
     <button class="icon-btn" data-act="delAtt" aria-label="شيل المرفق">${ICON.x}</button>
-  </div>`;
+  </div>${warn ? `<div class="capwarn">${esc(warn)}</div>` : ""}`;
 }
 function setSending(on){
   ui.sending = !!on;
   const b = $("#btnSend");
   if(b){ b.disabled = !!on; b.innerHTML = on ? "بيبعت…" : `<span id="i-send"></span> إرسال`; if(!on){ const sp = $("#i-send"); if(sp) sp.innerHTML = ICON.send; } }
   renderChatLog();
+}
+function mapApiError(st, msg, name){
+  const low = String(msg || "").toLowerCase();
+  if(st === 401) return "المفتاح مش صح — راجع المفتاح من زر «المفتاح»";
+  if(st === 402) return "رصيدك عند " + name + " خلص — اشحن أو جرّب موديل مجاني";
+  if(st === 403) return "المفتاح مش مسموح له بالموديل ده — جرّب موديل تاني";
+  if(st === 404 || /model_not_found|no such model|invalid model|model .* not/.test(low)) return "الموديل مش متاح — اختار موديل تاني من القايمة";
+  if(st === 400 && /image|vision|modalit/.test(low)) return "الموديل ده مش بياخد صور — اختار موديل بياخد صور";
+  if(st === 413 || (st === 400 && /too large|maximum.*size|payload/.test(low))) return "الملف كبير على الطلب — جرّب صورة أصغر";
+  if(st === 429) return "خلصت حصة الاستخدام عند " + name + " — استنى شوية أو جرّب مزود تاني";
+  if(st >= 500) return "سيرفر " + name + " مشغول — جرّب تاني بعد شوية";
+  return "حصل خطأ (" + st + ")" + (msg ? ": " + String(msg).slice(0,120) : "");
 }
 async function callGemini(modelId, contents, key, timeoutMs){
   const ctrl = new AbortController();
@@ -1241,11 +1539,7 @@ async function callGemini(modelId, contents, key, timeoutMs){
     const st = res.status;
     if(st === 400 && /api key not valid|api_key_invalid|invalid api key/i.test(apiMsg)) throw new Error("المفتاح مش صح — راجع المفتاح من زر «المفتاح»");
     if(st === 400 && /payload|too large|exceed|size/i.test(apiMsg)) throw new Error("الملف كبير على الطلب — جرّب صورة أصغر أو فيديو أقصر");
-    if(st === 403) throw new Error("المفتاح مش مسموح له بالموديل ده — جرّب «سريع»");
-    if(st === 404) throw new Error("اسم الموديل مش موجود — جرّب «سريع»");
-    if(st === 429) throw new Error("خلصت حصة الاستخدام دلوقتي — استنى شوية أو جرّب «سريع»");
-    if(st >= 500) throw new Error("سيرفر جوجل مشغول — جرّب تاني بعد شوية");
-    throw new Error("حصل خطأ (" + st + ")" + (apiMsg ? ": " + String(apiMsg).slice(0,120) : ""));
+    throw new Error(mapApiError(st, apiMsg, "Gemini"));
   }
   const block = data && data.promptFeedback && data.promptFeedback.blockReason;
   if(block) throw new Error("جوجل رفضت الطلب (" + block + ") — جرّب صياغة تانية");
@@ -1254,29 +1548,103 @@ async function callGemini(modelId, contents, key, timeoutMs){
   if(!txt.trim()) throw new Error("مفيش رد من الموديل — جرّب تاني");
   return txt.trim();
 }
+async function callCompat(url, modelId, messages, key, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 180000);
+  let res;
+  try{
+    res = await fetch(url, {
+      method: "POST",
+      headers: {"Content-Type":"application/json", "Authorization":"Bearer " + key},
+      body: JSON.stringify({model: modelId, messages}),
+      signal: ctrl.signal
+    });
+  }catch(e){
+    clearTimeout(timer);
+    if(e && e.name === "AbortError") throw new Error("الطلب خد وقت طويل — جرّب تاني أو ابعت حاجة أصغر");
+    throw new Error("مفيش اتصال بالإنترنت — الشات محتاج نت");
+  }
+  clearTimeout(timer);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  const apiMsg = (data && data.error && (data.error.message || data.error)) || "";
+  if(!res.ok) throw new Error(mapApiError(res.status, apiMsg, prov().name));
+  const ch = data && data.choices && data.choices[0];
+  const c = ch && ch.message && ch.message.content;
+  const txt = Array.isArray(c) ? c.map(x => (x && x.text) || "").join("") : (c || "");
+  if(!String(txt).trim()) throw new Error("مفيش رد من الموديل — جرّب تاني");
+  return String(txt).trim();
+}
+async function testProviderKey(pid, key){
+  if(pid === "gemini"){
+    await callGemini("gemini-helium", [{role:"user", parts:[{text:"قول: تمام"}]}], key, 45000);
+    return true;
+  }
+  if(pid === "zhipu"){
+    const r = await zhipuCall("/images/generations", {method:"POST", body: JSON.stringify({model:"cogview-3-flash", prompt:"اختبار مفتاح"})}, key, 90000);
+    if(!(r && r.data)) throw new Error("Zhipu مش راجع صورة — جرّب تاني");
+    return true;
+  }
+  const url = pid === "groq" ? "https://api.groq.com/openai/v1/models"
+    : pid === "openrouter" ? "https://openrouter.ai/api/v1/key"
+    : pid === "deepseek" ? "https://api.deepseek.com/models"
+    : "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  let res;
+  try{
+    res = await fetch(url, {headers:{Authorization:"Bearer " + key}, signal: ctrl.signal});
+  }catch(e){
+    clearTimeout(timer);
+    if(e && e.name === "AbortError") throw new Error("الطلب خد وقت طويل — جرّب تاني");
+    throw new Error("مفيش اتصال بالإنترنت — الشات محتاج نت");
+  }
+  clearTimeout(timer);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if(!res.ok) throw new Error(mapApiError(res.status, (data && data.error && data.error.message) || "", PROVIDERS[pid].name));
+  return true;
+}
 async function sendChat(){
   if(ui.sending) return;
   const box = $("#chatInput");
   const text = (box.value || "").trim();
   const att = ui.att;
   if(!text && !att){ toast("اكتب رسالة الأول"); box.focus(); return; }
+  const p = prov(), m = curModel();
+  if(m.manual && !m.id){ toast("اكتب اسم الموديل الأول"); const mi = $("#chatModelManual"); if(mi) mi.focus(); return; }
+  const warn = capWarn(att, m);
+  if(warn){ toast(warn); return; }
   const key = getKey();
-  if(!key){ keyModal(); toast("حط مفتاح Gemini الأول"); return; }
-  const mk = MODELS[state.chatModel] ? state.chatModel : "fast";
-  const modelId = MODELS[mk].id;
-  const parts = [];
-  if(text) parts.push({text});
-  if(att) parts.push({inline_data:{mime_type:att.mime, data:String(att.dataUrl).split(",")[1] || ""}});
-  const hist = state.chat.filter(m => m.role === "user" || m.role === "model").slice(-10).map(m => ({role: m.role === "model" ? "model" : "user", parts:[{text: m.text || "(مرفق)"}]}));
-  const contents = hist.concat([{role:"user", parts}]);
+  if(!key){ keyModal(); toast("حط مفتاح " + p.name + " الأول"); return; }
+  const label = p.name + " — " + m.label;
+  const hist = state.chat.filter(x => x.role === "user" || x.role === "model").slice(-10);
   state.chat.push({id:uid(), role:"user", text: text || "(مرفق)", ts:Date.now(), att: att ? {name:att.name, mime:att.mime, kind:att.kind} : null});
   if(state.chat.length > 60) state.chat = state.chat.slice(-60);
   save();
   box.value = ""; ui.att = null;
   renderAttachPreview(); setSending(true);
   try{
-    const answer = await callGemini(modelId, contents, key);
-    state.chat.push({id:uid(), role:"model", text:answer, model:"Gemini — " + MODELS[mk].label, ts:Date.now()});
+    let answer;
+    if(state.chatProvider === "gemini"){
+      const parts = [];
+      if(text) parts.push({text});
+      if(att) parts.push({inline_data:{mime_type:att.mime, data:String(att.dataUrl).split(",")[1] || ""}});
+      const contents = hist.map(x => ({role: x.role === "model" ? "model" : "user", parts:[{text: x.text || "(مرفق)"}]}))
+        .concat([{role:"user", parts}]);
+      answer = await callGemini(m.id, contents, key);
+    }else{
+      const msgs = hist.map(x => ({role: x.role === "model" ? "assistant" : "user", content: x.text || "(مرفق)"}));
+      let content = text;
+      if(att){
+        content = [];
+        if(text) content.push({type:"text", text});
+        content.push({type:"image_url", image_url:{url: att.dataUrl}});
+      }
+      msgs.push({role:"user", content});
+      answer = await callCompat(COMPAT_URL[state.chatProvider] || GROQ_URL, m.id, msgs, key);
+    }
+    state.chat.push({id:uid(), role:"model", text:answer, model:label, ts:Date.now()});
     if(state.chat.length > 60) state.chat = state.chat.slice(-60);
     save();
   }catch(err){
@@ -1286,19 +1654,27 @@ async function sendChat(){
     setSending(false);
   }
 }
-function keyModal(){
-  const k = getKey();
-  openModal(`<div class="mh"><h3>مفتاح Gemini</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+function keyModal(override){
+  ui.keyProv = (override && PROVIDERS[override]) ? override : state.chatProvider;
+  const kp = ui.keyProv, p = PROVIDERS[kp] || PROVIDERS.gemini, k = getKey(kp);
+  const status = KEY_LIST.map(x => `${PROVIDERS[x].name} ${getKey(x) ? "✓" : "—"}`).join(" · ");
+  openModal(`<div class="mh"><h3>مفتاح ${esc(p.name)}</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
     <div class="mb">
-      <p class="muted small" style="margin:0 0 12px">المفتاح بيتحفظ على جهازك بس — مش في الكود ولا في أي نسخة احتياطية. والاستهلاك على حسابك في جوجل.</p>
-      <div class="field"><label>المفتاح</label><input type="password" id="keyInput" value="${esc(k)}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
+      <p class="muted small" style="margin:0 0 12px">المفتاح بيتحفظ على جهازك بس — مش في الكود ولا في أي نسخة احتياطية. والاستهلاك على حسابك عند ${esc(p.name)}.</p>
+      <div class="field"><label>المفتاح</label><input type="password" id="keyInput" value="${esc(k)}" placeholder="${esc(p.keyHint)}" autocomplete="off" spellcheck="false" dir="ltr"></div>
       <div class="row wrap-r" style="gap:8px">
         <button class="btn sm primary" data-act="saveKey">حفظ المفتاح</button>
         <button class="btn sm" data-act="testKey">اختبر المفتاح</button>
         <button class="btn sm quiet" data-act="clearKey">امسح المفتاح</button>
       </div>
       <div class="muted small" id="keyStatus" style="margin-top:10px">${k ? "المفتاح متسجل على الجهاز ✓" : "لسه مفيش مفتاح"}</div>
-      <p class="muted small" style="margin:12px 0 0">لو معندكش مفتاح: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+      <div class="row wrap-r" style="gap:6px;margin-top:14px">
+        <span class="muted small">بدّل المزوّد:</span>
+        ${KEY_LIST.map(x => `<button class="btn sm ${x === kp ? "primary" : ""}" data-act="pickProv" data-id="${x}">${PROVIDERS[x].name}</button>`).join("")}
+      </div>
+      <div class="muted small" style="margin-top:10px">${esc(status)}</div>
+      ${kp === "zhipu" ? `<p class="muted small" style="margin:10px 0 0">مفتاح Zhipu هو اللي بيشتغل في «توليد صور» (CogView / CogVideo). «اختبر المفتاح» بيولّد صورة صغيرة تجريبية.</p>` : ""}
+      <p class="muted small" style="margin:12px 0 0">لو معندكش مفتاح: <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace("https://",""))}</a></p>
     </div>`);
 }
 function saveAnswerModal(msg){
@@ -1361,6 +1737,7 @@ function initPWA(){
 
 /* ---------- التشغيل ---------- */
 function init(){
+  migrateKeys();
   $("#i-plus").innerHTML = ICON.plus;
   $("#i-search").innerHTML = ICON.search;
   $("#btn-theme").dataset.act = "theme";
@@ -1387,7 +1764,32 @@ function init(){
     r.onerror = () => toast("مش قادر أقرا الملف");
     r.readAsDataURL(f);
   });
-  $("#chatModel").addEventListener("change", e => { state.chatModel = e.target.value === "strong" ? "strong" : "fast"; save(); toast("الموديل: " + MODELS[state.chatModel].label); });
+  $("#chatMode").addEventListener("click", e => {
+    const b = e.target.closest("[data-mode]"); if(!b) return;
+    ui.chatMode = b.dataset.mode === "img" ? "img" : "chat";
+    renderChat();
+  });
+  $("#chatProvider").addEventListener("change", e => {
+    state.chatProvider = PROV_IDS.indexOf(e.target.value) >= 0 ? e.target.value : "gemini";
+    save(); renderChat(); toast("المزوّد: " + prov().name);
+  });
+  $("#chatModel").addEventListener("change", e => {
+    const v = e.target.value;
+    if(v === "__manual"){
+      state.chatManualOn[state.chatProvider] = true; save(); renderProviderUI();
+      const mi = $("#chatModelManual"); if(mi) mi.focus();
+      renderAttachPreview(); toast("اكتب اسم الموديل");
+    }else{
+      state.chatManualOn[state.chatProvider] = false;
+      state.chatModels[state.chatProvider] = v; save(); renderProviderUI(); renderAttachPreview();
+      toast("الموديل: " + v);
+    }
+  });
+  $("#chatModelManual").addEventListener("input", e => {
+    state.chatManual[state.chatProvider] = e.target.value;
+    clearTimeout(window.__mt); window.__mt = setTimeout(save, 400);
+    renderAttachPreview();
+  });
   $("#nav").addEventListener("click", e => {
     const b = e.target.closest("[data-view]"); if(!b) return;
     if(b.dataset.view === "services") renderServices();
@@ -1398,6 +1800,7 @@ function init(){
   const fv = $("#footver"); if(fv) fv.textContent = "الإصدار " + arNum(VERSION) + " · بناء " + arNum(BUILD);
   const ia = $("#i-addsvc"); if(ia) ia.innerHTML = ICON.plus;
   const ik = $("#i-key"); if(ik) ik.innerHTML = ICON.key;
+  const ik2 = $("#i-key2"); if(ik2) ik2.innerHTML = ICON.key;
   const ic = $("#i-clip"); if(ic) ic.innerHTML = ICON.clip;
   const is2 = $("#i-send"); if(is2) is2.innerHTML = ICON.send;
   applyTheme();
