@@ -402,11 +402,16 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
     </div>
 
     <div class="card pad" style="margin-bottom:14px">
-      <div class="blockhead"><h4>ولّد صورة</h4><span class="muted small">الوصف النهائي = وصف الستايل + الموضوع</span></div>
+      <div class="blockhead"><h4>ولّد صورة</h4><span class="muted small">الطلب الأول، والستايل بعده كإرشاد</span></div>
       <div class="studioform">
         <div class="field"><label>الستايل</label><select id="stStyle"></select></div>
         <div class="field"><label>المزوّد</label><select id="stModel"></select></div>
       </div>
+      <label style="display:flex;gap:9px;align-items:center;font-size:14px;margin:2px 0 4px;cursor:pointer">
+        <input type="checkbox" id="stMatchStyle" style="width:18px;height:18px;accent-color:var(--accent)">
+        <span>مطابقة الستايل من الصورة المرجعية <b>FLUX.2</b> — أبطأ شوية وبتاخد من الحصة أكتر</span>
+      </label>
+      <div class="muted small" id="stMatchHint" style="margin:0 0 10px"></div>
       <div class="field"><label>الموضوع / الأوردر</label><textarea id="stTopic" rows="3" spellcheck="false" placeholder="مثال: بوست عن فضل صيام رمضان بخلفية كحلي"></textarea></div>
       <div class="row wrap-r" style="gap:8px">
         <button class="btn primary" data-act="studioGen">ولّد</button>
@@ -429,6 +434,7 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
     <div class="card pad" style="margin-bottom:14px">
       <div class="blockhead"><h4>ولّد دفعة</h4><span class="muted small">سطر لكل موضوع — يولّدهم واحد ورا التاني وينزّل كل صورة</span></div>
       <div class="field"><label>الستايل</label><select id="stbStyle"></select></div>
+      <div class="muted small" id="stbMatchHint" style="margin:-6px 0 10px"></div>
       <div class="field"><label>المواضيع</label><textarea id="stbTopics" rows="4" spellcheck="false" placeholder="اكتب موضوع في كل سطر…"></textarea></div>
       <div class="row wrap-r" style="gap:8px">
         <button class="btn primary" data-act="studioBatch">ولّد الدفعة</button>
@@ -472,7 +478,7 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
 "use strict";
 /* ---------- ثوابت ---------- */
 const KEY = "warsha:data:v1";
-const VERSION = "1.4.3", BUILD = "13";
+const VERSION = "1.4.4", BUILD = "14";
 const CF_PROXY_KEY = "warsha:cloudflare-ai:proxy";
 const CF_SECRET_KEY = "warsha:cloudflare-ai:secret";
 const AIS = ["Muse", "ChatGPT", "عبقرينو (Instinct)", "أخرى"];
@@ -1105,7 +1111,8 @@ document.addEventListener("click", async e => {
     }
     if(act === "saveStyle") return saveStyle(id);
     if(act === "stPickImg"){ const fi = $("#stImgFile"); if(fi) fi.click(); return; }
-    if(act === "stClearImg"){ ui.styleImg = ""; renderStyleImgPrev(); return; }
+    if(act === "stClearImg"){ ui.styleImg = ""; const dta = $("#stImgDesc"); if(dta) dta.value = ""; const st2 = $("#stImgDescState"); if(st2) st2.textContent = ""; renderStyleImgPrev(); return; }
+    if(act === "stDescribeImg") return describeStyleImage();
     if(act === "studioGen") return studioGen();
     if(act === "chooseStudioFolder") return chooseStudioFolder();
     if(act === "clearStudioFolder") return clearStudioFolder();
@@ -1531,6 +1538,47 @@ function renderImgLine(){
       ? "مفتاح " + providerName + " متسجل على جهازك ✓ — التوليد محتاج إنترنت."
       : "مفتاح " + providerName + " ناقص — اضغط «المفتاح» وحطّه الأول.";
 }
+async function cloudflareDescribe(refImage){
+  const raw=getCloudflareProxy();
+  if(!raw) throw new Error("حط رابط البروكسي الأول — اتبع الخطوات");
+  const secret=getCloudflareSecret();
+  if(!secret) throw new Error("حط رمز الحماية الأول — اتبع الخطوات");
+  let endpoint;
+  try{ endpoint=new URL(raw); if(endpoint.protocol !== "https:" && endpoint.hostname !== "localhost") throw new Error(); }
+  catch(e){ throw new Error("رابط البروكسي غلط — استخدم رابط HTTPS كامل"); }
+  const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),90000);
+  let res;
+  try{
+    res=await fetch(endpoint.href,{method:"POST",mode:"cors",headers:{"Content-Type":"application/json","x-warsha-key":secret},body:JSON.stringify({describeOnly:true,refImage}),signal:ctrl.signal});
+  }catch(e){
+    if(e && e.name === "AbortError") throw new Error("وصف الصورة اتأخر — جرّب تاني");
+    throw new Error("مفيش اتصال بالوركر — راجع الرابط والإنترنت");
+  }finally{ clearTimeout(timer); }
+  let data=null;
+  try{ data=await res.json(); }catch(e){}
+  if(!res.ok) throw new Error((data && data.error) || "الوركر رفض الطلب — راجع رابط الوركر ورمز الحماية");
+  const d=String((data && data.description) || "").trim();
+  if(!d) throw new Error("الوركر رجع من غير وصف — جرّب تاني");
+  return d;
+}
+async function describeStyleImage(){
+  const stateEl = $("#stImgDescState");
+  if(!ui.styleImg){ toast("ارفع صورة مرجعية الأول"); return; }
+  if(!getCloudflareProxy() || !getCloudflareSecret()){ toast("حط رابط الوركر ورمز الحماية الأول من «رابط البروكسي»"); return; }
+  const ta = $("#stImgDesc");
+  if(stateEl) stateEl.textContent = "بيوصف الصورة…";
+  try{
+    const ref = await shrinkImg(ui.styleImg, 768, 0.8);
+    const d = await cloudflareDescribe(ref);
+    if(ta) ta.value = d;
+    if(stateEl) stateEl.textContent = "الوصف جاهز — عدّله براحتك";
+    toast("الوصف اتكتب — عدّله لو حابب");
+  }catch(err){
+    const msg = (err && err.message) || "مش قادر أوصف الصورة";
+    if(stateEl) stateEl.textContent = msg;
+    toast(msg);
+  }
+}
 async function cloudflareImageCall(prompt, extra){
   const raw=getCloudflareProxy();
   if(!raw) { const e=new Error("حط رابط البروكسي الأول — اتبع الخطوات"); e.code="cf-proxy-missing"; throw e; }
@@ -1543,7 +1591,9 @@ async function cloudflareImageCall(prompt, extra){
   if(extra && typeof extra === "object"){
     if(extra.topic) payload.topic=String(extra.topic);
     if(extra.styleDesc) payload.styleDesc=String(extra.styleDesc);
+    if(extra.imgDesc) payload.imgDesc=String(extra.imgDesc);
     if(extra.refImage) payload.refImage=String(extra.refImage);
+    if(extra.matchStyle && extra.refImage) payload.matchStyle=true;
   }
   const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),240000);
   let res;
@@ -1564,7 +1614,7 @@ async function cloudflareImageCall(prompt, extra){
   const image=String((data && (data.image || data.dataURI || data.dataUrl)) || "");
   if(!image) throw new Error("الوركر رجع من غير صورة — راجع استجابة Workers AI");
   const dataUrl=/^data:image\//i.test(image) ? image : "data:" + String(data.mimeType || "image/jpeg") + ";base64," + image;
-  return {url:dataUrl,previewUrl:"",mimeType:data.mimeType || "image/jpeg",promptUsed:String((data && data.promptUsed) || ""),translated:!!(data && data.translated),refUsed:!!(data && data.refUsed)};
+  return {url:dataUrl,previewUrl:"",mimeType:data.mimeType || "image/jpeg",promptUsed:String((data && data.promptUsed) || ""),translated:!!(data && data.translated),refUsed:!!(data && data.refUsed),engine:String((data && data.engine) || "flux1"),engineNote:String((data && data.engineNote) || "")};
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -2101,13 +2151,14 @@ async function downloadStudioImage(source,target){
 
 const STUDIO_MODELS = [
   {id:"gemini-image", label:"Gemini — Nano Banana 3", key:"gemini", cost:"٠٫٠٣٤ دولار للصورة"},
-  {id:"cloudflare-ai", label:"Cloudflare Workers AI (مجاني ضمن الحصة اليومية) — FLUX.1 schnell", key:"", cost:"مجاني ضمن الحصة اليومية"},
+  {id:"cloudflare-ai", label:"Cloudflare Workers AI — FLUX.1 / FLUX.2 (ضمن الحصة اليومية)", key:"", cost:"ضمن الحصة اليومية المجانية"},
   {id:"cogView-4-250304", label:"CogView-4 — Zhipu", key:"zhipu", cost:"٠٫٠١ دولار للصورة"},
   {id:"glm-image", label:"GLM-Image — Zhipu", key:"zhipu", cost:"٠٫٠١٥ دولار للصورة"}
 ];
 const OV_COLORS = ["#ffffff","#000000","#f6c453","#e06800","#12324a","#8c1d18"];
 function stState(){
-  if(!ui.studio) ui.studio = {styleId:"", modelId:"gemini-image", batchStyle:"", batchProject:"", img:null, ov:{text:"", size:0, color:"#ffffff", pos:"bottom", font:"Cairo"}, batch:[], busy:false, stop:false};
+  if(!ui.studio) ui.studio = {styleId:"", modelId:"gemini-image", batchStyle:"", batchProject:"", img:null, matchStyle:false, ov:{text:"", size:0, color:"#ffffff", pos:"bottom", font:"Cairo"}, batch:[], busy:false, stop:false};
+  if(ui.studio.matchStyle === undefined) ui.studio.matchStyle = false;
   if(!ui.studio.ov) ui.studio.ov = {text:"", size:0, color:"#ffffff", pos:"bottom", font:"Cairo"};
   return ui.studio;
 }
@@ -2122,7 +2173,7 @@ function studioPrompt(style, topic){
 }
 function normStyle(s){
   if(!s || !s.name) return null;
-  return {id: s.id || uid(), name: String(s.name), desc: String(s.desc || ""), img: typeof s.img === "string" ? s.img : "", createdAt: s.createdAt || Date.now()};
+  return {id: s.id || uid(), name: String(s.name), desc: String(s.desc || ""), img: typeof s.img === "string" ? s.img : "", imgDesc: typeof s.imgDesc === "string" ? s.imgDesc : "", createdAt: s.createdAt || Date.now()};
 }
 function styleCardHTML(s){
   const img = s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy">` : `<div class="thumb noimg">مفيش صورة مرجعية</div>`;
@@ -2152,6 +2203,30 @@ function fillStudioSelects(){
   }
 }
 
+function renderMatchRow(){
+  const s = stState(), style = styleById(s.styleId);
+  const hasImg = !!(style && style.img);
+  const isCF = studioModel(s.modelId).id === "cloudflare-ai";
+  const box = $("#stMatchStyle"), hint = $("#stMatchHint");
+  if(box){
+    box.checked = !!s.matchStyle && hasImg && isCF;
+    box.disabled = !(hasImg && isCF);
+  }
+  if(hint){
+    hint.textContent = !isCF
+      ? "مطابقة الستايل بتشتغل مع Cloudflare Workers AI بس."
+      : !hasImg
+        ? "الستايل المختار مفيهوش صورة مرجعية — ارفع صورة في الستايل الأول."
+        : s.matchStyle
+          ? "شغالة: الصورة المرجعية بتتبعت للموديل نفسه، فالصور بتطلع بنفس الخطوط والألوان."
+          : "مطفية: توليد سريع بـFLUX.1 بالوصف النصي بس.";
+  }
+  const bh = $("#stbMatchHint");
+  if(bh){
+    const bStyle = styleById(s.batchStyle);
+    bh.textContent = (isCF && s.matchStyle && bStyle && bStyle.img) ? "الدفعة هتشتغل بمطابقة الستايل من الصورة." : "";
+  }
+}
 function renderStudioKeyLine(){
   const el=$("#stKeyLine"); if(!el) return;
   const m=studioModel(stState().modelId), isCloudflare=m.id === "cloudflare-ai";
@@ -2173,6 +2248,7 @@ function renderStudio(){
   }
   fillStudioSelects();
   renderStudioKeyLine();
+  renderMatchRow();
   renderBatchList();
   renderStudioResult();
   renderStudioFolderStatus();
@@ -2277,7 +2353,7 @@ function renderStudioResult(){
       <button class="btn primary" data-act="ovDownload">تنزيل الصورة بالنص</button>
       <button class="btn sm quiet" data-act="ovReset">صورة تانية</button>
     </div>
-    <div class="studiohint">${esc(s.img.label || "صورة")}${s.img.fromUpload ? " · من جهازك" : ""}${s.img.promptUsed ? `<br><span dir="ltr" style="display:inline-block;opacity:.7;font-size:11px">${esc(s.img.promptUsed)}</span>` : ""}</div>
+    <div class="studiohint">${esc(s.img.label || "صورة")}${s.img.fromUpload ? " · من جهازك" : ""}${s.img.engineNote ? `<br><span style="color:#b3261e">${esc(s.img.engineNote)}</span>` : ""}${s.img.promptUsed ? `<br><span dir="ltr" style="display:inline-block;opacity:.7;font-size:11px">${esc(s.img.promptUsed)}</span>` : ""}</div>
   </div>`;
   const fs = $("#ovFont"); if(fs) fs.value = o.font === "system" ? "system" : "Cairo";
   drawOverlay();
@@ -2312,21 +2388,23 @@ async function urlToDataUrl(url){
     fr.readAsDataURL(b);
   });
 }
-async function styleRefImage(style){
+async function styleRefImage(style, maxW, q){
   const src = style && style.img ? String(style.img) : "";
   if(!src) return "";
   try{
     const d = /^data:/i.test(src) ? src : await urlToDataUrl(src);
-    return await shrinkImg(d, 768, 0.78);
+    return await shrinkImg(d, maxW || 768, q || 0.78);
   }catch(e){ return ""; }
 }
 async function studioImage(topic, modelId, style){
   const m=studioModel(modelId);
   const prompt=studioPrompt(style, topic);
   if(m.id === "cloudflare-ai"){
-    const refImage=await styleRefImage(style);
-    const r=await cloudflareImageCall(prompt,{topic:String(topic||"").trim(),styleDesc:(style && style.desc) ? String(style.desc).trim() : "",refImage});
-    return {url:r.url,dataUrl:r.url,label:"Cloudflare Workers AI — FLUX.1 schnell",promptUsed:r.promptUsed||"",refUsed:!!r.refUsed};
+    const matchStyle=!!stState().matchStyle && !!(style && style.img);
+    const refImage=await styleRefImage(style, matchStyle ? 512 : 768, matchStyle ? 0.82 : 0.78);
+    const r=await cloudflareImageCall(prompt,{topic:String(topic||"").trim(),styleDesc:(style && style.desc) ? String(style.desc).trim() : "",imgDesc:(style && style.imgDesc) ? String(style.imgDesc).trim() : "",refImage,matchStyle});
+    const label = r.engine === "flux2" ? "Cloudflare Workers AI — FLUX.2 [klein] · ستايل من الصورة" : "Cloudflare Workers AI — FLUX.1 schnell";
+    return {url:r.url,dataUrl:r.url,label,promptUsed:r.promptUsed||"",refUsed:!!r.refUsed,engine:r.engine||"flux1",engineNote:r.engineNote||""};
   }
   const key=getKey(m.key), name=(PROVIDERS[m.key] || {}).name || m.key;
   if(!key) throw new Error("مفتاح " + name + " ناقص — اضغط «المفتاح» وحطه الأول");
@@ -2416,6 +2494,10 @@ function styleForm(sp){
         <div class="row" style="gap:8px"><button class="btn sm" data-act="stPickImg">اختار صورة</button><button class="btn sm quiet" data-act="stClearImg">شيل الصورة</button></div>
         <div id="stImgPrev" style="margin-top:10px"></div>
       </div>
+      <div class="field"><label>وصف الستايل من الصورة (إنجليزي — تقدر تعدّله)</label>
+        <textarea id="stImgDesc" rows="4" dir="ltr" spellcheck="false" placeholder="ارفع صورة واضغط «وصف الصورة» — هيكتب هنا الخطوط والألوان والتظليل والخلفية، وتقدر تعدّله براحتك.">${esc(d.imgDesc || "")}</textarea>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-act="stDescribeImg">وصف الصورة</button><span class="muted small" id="stImgDescState"></span></div>
+      </div>
       <p class="muted small" style="margin:0">الستايلات بتتخزن على جهازك بس، ومش بتتحفظ في النسخة الاحتياطية. الصورة المرجعية بتتبعت لـCloudflare وقت التوليد بـWorkers AI بس، عشان يشوف ستايلها.</p>
     </div>
     <div class="mf"><button class="btn primary" data-act="saveStyle" data-id="${sp ? sp.id : ""}">حفظ الستايل</button><button class="btn quiet" data-act="closeModal">إلغاء</button></div>
@@ -2432,6 +2514,8 @@ function styleForm(sp){
     fr.onload = async () => {
       const shrunk = await shrinkImg(fr.result, 1200, 0.8);
       ui.styleImg = shrunk;
+      const dta = $("#stImgDesc"); if(dta) dta.value = "";
+      const st2 = $("#stImgDescState"); if(st2) st2.textContent = "صورة جديدة — دوس «وصف الصورة»";
       renderStyleImgPrev();
       toast("الصورة المرجعية اتحطت — اضغط «حفظ الستايل»");
     };
@@ -2450,14 +2534,15 @@ function renderStyleImgPrev(){
 function saveStyle(id){
   const name = (($("#stName") || {}).value || "").trim();
   const desc = (($("#stDesc") || {}).value || "").trim();
+  const imgDesc = (($("#stImgDesc") || {}).value || "").trim();
   if(!name){ toast("اكتب اسم الستايل"); const el = $("#stName"); if(el) el.focus(); return; }
   if(!desc){ toast("اكتب الوصف التفصيلي"); const el = $("#stDesc"); if(el) el.focus(); return; }
   state.styles = state.styles || [];
   if(id){
     const sp = styleById(id);
-    if(sp){ sp.name = name; sp.desc = desc; sp.img = ui.styleImg || ""; }
+    if(sp){ sp.name = name; sp.desc = desc; sp.img = ui.styleImg || ""; sp.imgDesc = imgDesc; }
   }else{
-    const ns = {id:uid(), name, desc, img: ui.styleImg || "", createdAt: Date.now()};
+    const ns = {id:uid(), name, desc, img: ui.styleImg || "", imgDesc, createdAt: Date.now()};
     state.styles.unshift(ns);
     stState().styleId = ns.id;
     stState().batchStyle = ns.id;
@@ -2574,11 +2659,13 @@ function init(){
   });
   const inw = $("#i-newstyle"); if(inw) inw.innerHTML = ICON.plus;
   const smSel = $("#stModel");
-  if(smSel) smSel.addEventListener("change", e => { stState().modelId = e.target.value; save(); renderStudioKeyLine(); });
+  if(smSel) smSel.addEventListener("change", e => { stState().modelId = e.target.value; save(); renderStudioKeyLine(); renderMatchRow(); });
   const stA = $("#stStyle");
-  if(stA) stA.addEventListener("change", e => { stState().styleId = e.target.value; save(); });
+  if(stA) stA.addEventListener("change", e => { stState().styleId = e.target.value; save(); renderMatchRow(); });
   const stB = $("#stbStyle");
-  if(stB) stB.addEventListener("change", e => { stState().batchStyle = e.target.value; save(); });
+  if(stB) stB.addEventListener("change", e => { stState().batchStyle = e.target.value; save(); renderMatchRow(); });
+  const stM = $("#stMatchStyle");
+  if(stM) stM.addEventListener("change", e => { stState().matchStyle = !!e.target.checked; save(); renderMatchRow(); });
   const stF = $("#stFile");
   if(stF) stF.addEventListener("change", e => {
     const f = e.target.files && e.target.files[0]; e.target.value = "";
