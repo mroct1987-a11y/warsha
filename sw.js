@@ -1,5 +1,5 @@
 /* ورشة — service worker */
-const CACHE = "warsha-v1.3.0";
+const CACHE = "warsha-v1.3.1-build-6";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
@@ -18,6 +18,10 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if(req.method !== "GET") return;
+  if(new URL(req.url).hostname === "image.pollinations.ai"){
+    e.respondWith(fetch(req));
+    return;
+  }
   e.respondWith(
     caches.match(req, {ignoreSearch: true}).then(hit => {
       if(hit) return hit;
