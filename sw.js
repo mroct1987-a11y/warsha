@@ -1,5 +1,5 @@
-/* ورشة — service worker */
-const CACHE = "warsha-v1.4.4-build-14";
+/* استوديو إنستنكت — service worker */
+const CACHE = "instudio-v1.0.0-build-1";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
@@ -29,4 +29,3 @@ self.addEventListener("fetch", e => {
  })
  );
 });
-
