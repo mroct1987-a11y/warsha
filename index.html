@@ -353,11 +353,19 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
           <span class="sp"></span>
           <select id="imgModel" aria-label="موديل التوليد" style="width:auto;min-width:200px">
             <option value="gemini-image">Gemini (صور) — Nano Banana 3 · حوالي $0.034/صورة 1K · مفتاح Gemini</option>
+            <option value="cloudflare-ai">Cloudflare Workers AI (مجاني ضمن الحصة اليومية) — FLUX.1 schnell</option>
             <option value="cogView-4-250304">CogView-4 — $0.01/صورة · مفتاح Zhipu</option>
             <option value="glm-image">GLM-Image — $0.015/صورة · مفتاح Zhipu</option>
             <option value="cogvideox-3">CogVideoX-3 — $0.20/فيديو · مفتاح Zhipu</option>
           </select>
           <button class="btn sm" data-act="keySettingsImg"><span id="i-key2"></span> المفتاح</button>
+        </div>
+        <div class="field" id="cfProxyPanel" hidden style="margin-top:10px">
+          <label for="cfProxyUrl">رابط البروكسي</label>
+          <input type="url" id="cfProxyUrl" dir="ltr" inputmode="url" autocomplete="url" placeholder="https://اسم-الوركر.اسم-الحساب.workers.dev">
+          <label for="cfProxySecret" style="margin-top:10px">رمز الحماية</label>
+          <input type="password" id="cfProxySecret" dir="ltr" autocomplete="off" placeholder="الرمز اللي اتسجل كـSecret باسم WARSHA_KEY">
+          <div class="muted small" style="margin-top:5px">الرابط والرمز بيتحفظوا محليًا على الجهاز بس، ومش في النسخة الاحتياطية.</div>
         </div>
         <div class="field" style="margin-top:12px"><label>الوصف</label><textarea id="imgPrompt" rows="3" spellcheck="false" placeholder="اكتب وصف الصورة… مثال: إمساكية رمضان بخلفية كحلي وإطار ذهبي"></textarea></div>
         <div class="row wrap-r" style="margin-top:12px;gap:8px">
@@ -404,8 +412,14 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
         <button class="btn primary" data-act="studioGen">ولّد</button>
         <button class="btn sm" data-act="studioUpload">من صورة عندك</button>
         <button class="btn sm" data-act="studioKey">المفتاح</button>
+        <button class="btn sm" data-act="cfProxySettings" id="stProxySettings" hidden>رابط البروكسي</button>
         <span class="sp"></span>
         <span class="muted small" id="stKeyLine"></span>
+      </div>
+      <div class="row wrap-r" style="gap:8px;margin-top:10px">
+        <button class="btn sm" data-act="chooseStudioFolder">اختار فولدر</button>
+        <button class="btn sm quiet" data-act="clearStudioFolder">تنزيلات المتصفح</button>
+        <span class="sp"></span><span class="muted small" id="stFolderStatus">الصور هتنزل بالطريقة العادية</span>
       </div>
       <div class="muted small" id="stStatus" style="margin-top:8px"></div>
       <div class="studiohint" style="margin-top:8px">مفيش مفتاح صور؟ ولّد الصورة في ChatGPT أو Muse ونزّلها، وارفعها هنا من «من صورة عندك» — النص العربي هيتكتب جوه البرنامج.</div>
@@ -413,11 +427,8 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
     </div>
 
     <div class="card pad" style="margin-bottom:14px">
-      <div class="blockhead"><h4>ولّد دفعة</h4><span class="muted small">سطر لكل موضوع — يولّدهم واحد ورا التاني بنفس الستايل</span></div>
-      <div class="studioform">
-        <div class="field"><label>الستايل</label><select id="stbStyle"></select></div>
-        <div class="field"><label>تتحفظ في مشروع</label><select id="stbProject"></select></div>
-      </div>
+      <div class="blockhead"><h4>ولّد دفعة</h4><span class="muted small">سطر لكل موضوع — يولّدهم واحد ورا التاني وينزّل كل صورة</span></div>
+      <div class="field"><label>الستايل</label><select id="stbStyle"></select></div>
       <div class="field"><label>المواضيع</label><textarea id="stbTopics" rows="4" spellcheck="false" placeholder="اكتب موضوع في كل سطر…"></textarea></div>
       <div class="row wrap-r" style="gap:8px">
         <button class="btn primary" data-act="studioBatch">ولّد الدفعة</button>
@@ -461,7 +472,9 @@ input[type=color]{width:64px;height:42px;border:1px solid var(--line);border-rad
 "use strict";
 /* ---------- ثوابت ---------- */
 const KEY = "warsha:data:v1";
-const VERSION = "1.4.0", BUILD = "10";
+const VERSION = "1.4.2", BUILD = "12";
+const CF_PROXY_KEY = "warsha:cloudflare-ai:proxy";
+const CF_SECRET_KEY = "warsha:cloudflare-ai:secret";
 const AIS = ["Muse", "ChatGPT", "عبقرينو (Instinct)", "أخرى"];
 const VERDICTS = [["acc","مقبول"],["edit","محتاج تعديل"],["rej","مرفوض"]];
 const VNAME = {acc:"مقبول", edit:"محتاج تعديل", rej:"مرفوض"};
@@ -912,6 +925,30 @@ function waitingHTML(p){
 /* ---------- النوافذ ---------- */
 function openModal(html){ $("#modal").innerHTML = html; $("#ov").classList.add("on"); }
 function closeModal(){ $("#ov").classList.remove("on"); $("#modal").innerHTML = ""; if(confirmResolve){ const r = confirmResolve; confirmResolve = null; r(false); } }
+
+function getCloudflareProxy(){ try{ return localStorage.getItem(CF_PROXY_KEY) || ""; }catch(e){ return ""; } }
+function setCloudflareProxy(value){ try{ const v=String(value || "").trim(); if(v) localStorage.setItem(CF_PROXY_KEY, v); else localStorage.removeItem(CF_PROXY_KEY); }catch(e){} }
+function getCloudflareSecret(){ try{ return localStorage.getItem(CF_SECRET_KEY) || ""; }catch(e){ return ""; } }
+function setCloudflareSecret(value){ try{ const v=String(value || "").trim(); if(v) localStorage.setItem(CF_SECRET_KEY, v); else localStorage.removeItem(CF_SECRET_KEY); }catch(e){} }
+function cloudflareProxyModal(){
+  openModal(`<div class="mh"><h3>إعداد Cloudflare Workers AI</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+    <div class="mb">
+      <div class="field"><label for="cfProxyModalUrl">رابط البروكسي</label><input type="url" id="cfProxyModalUrl" dir="ltr" inputmode="url" autocomplete="url" value="${esc(getCloudflareProxy())}" placeholder="https://اسم-الوركر.اسم-الحساب.workers.dev"></div>
+      <div class="field"><label for="cfProxyModalSecret">رمز الحماية</label><input type="password" id="cfProxyModalSecret" dir="ltr" autocomplete="new-password" value="${esc(getCloudflareSecret())}" placeholder="WARSHA_KEY"></div>
+      <p class="muted small">الصق رابط الـWorker والرمز اللي حفظته كـSecret. الاتنين بيتحفظوا محليًا على الجهاز ومش بيتحطوا في النسخة الاحتياطية. الطلبات تبعت وصف الصورة للرابط ده.</p>
+      <div class="studiohint">خطوات الرفع:<br>١. افتح Workers &amp; Pages من لوحة Cloudflare.<br>٢. اضغط Create ثم Worker.<br>٣. الصق محتوى ملف warsha-ai-worker.js.<br>٤. اضغط Deploy.<br>٥. افتح Settings ثم Bindings ثم Add binding، واختار AI باسم AI.<br>٦. من Settings ثم Variables أضف Secret باسم WARSHA_KEY، واستخدم الرمز نفسه في الخانة دي.<br>٧. انسخ رابط الـWorker المنشور والصقه هنا، ثم اضغط حفظ الرابط.<br><b>ما تنشرش الرمز أو تبعته لحد. الرابط لوحده مش كفاية من غيره.</b></div>
+    </div>
+    <div class="mf"><button class="btn primary" data-act="saveCFProxy">حفظ الرابط</button><button class="btn quiet" data-act="closeModal">إغلاق</button></div>`);
+  const input=$("#cfProxyModalUrl"); if(input) input.focus();
+}
+function saveCloudflareProxy(){
+  const input=$("#cfProxyModalUrl");
+  const raw=(input && input.value || "").trim(), secretInput=$("#cfProxyModalSecret"), secret=(secretInput && secretInput.value || "").trim();
+  if(raw){ try{ const u=new URL(raw); if(u.protocol !== "https:" && u.hostname !== "localhost") throw new Error(); }catch(e){ toast("رابط البروكسي غلط — استخدم رابط HTTPS كامل"); if(input) input.focus(); return; } }
+  setCloudflareProxy(raw); setCloudflareSecret(secret);
+  const field=$("#cfProxyUrl"), secretField=$("#cfProxySecret"); if(field) field.value=raw; if(secretField) secretField.value=secret;
+  closeModal(); renderImgLine(); renderStudioKeyLine(); toast(raw || secret ? "اتحفظت إعدادات البروكسي على الجهاز" : "اتمسحت إعدادات البروكسي");
+}
 let confirmResolve = null;
 function askConfirm(title, msg, okLabel, danger){
   return new Promise(res => {
@@ -1046,6 +1083,8 @@ document.addEventListener("click", async e => {
     if(act === "keySettings") return keyModal();
     if(act === "keySettingsFor"){ if(PROV_IDS.indexOf(id) >= 0) keyModal(id); return; }
     if(act === "keySettingsImg") return keyModal(actEl.dataset.keyProvider || "zhipu");
+    if(act === "cfProxySettings") return cloudflareProxyModal();
+    if(act === "saveCFProxy") return saveCloudflareProxy();
     if(act === "pickProv"){
       if(KEY_LIST.indexOf(id) >= 0){
         if(PROV_IDS.indexOf(id) >= 0){ state.chatProvider = id; save(); }
@@ -1068,6 +1107,8 @@ document.addEventListener("click", async e => {
     if(act === "stPickImg"){ const fi = $("#stImgFile"); if(fi) fi.click(); return; }
     if(act === "stClearImg"){ ui.styleImg = ""; renderStyleImgPrev(); return; }
     if(act === "studioGen") return studioGen();
+    if(act === "chooseStudioFolder") return chooseStudioFolder();
+    if(act === "clearStudioFolder") return clearStudioFolder();
     if(act === "studioUpload"){ const fi = $("#stFile"); if(fi) fi.click(); return; }
     if(act === "studioKey"){ const mm = studioModel(stState().modelId); return keyModal(mm.key); }
     if(act === "studioBatch") return studioBatchRun();
@@ -1077,8 +1118,7 @@ document.addEventListener("click", async e => {
       if(b2 && b2.img){ s2.img = b2.img; s2.ov.text = ""; renderStudioResult(); const rr = $("#studioResult"); if(rr) rr.scrollIntoView({block:"start", behavior:"smooth"}); }
       return;
     }
-    if(act === "ovSave") return ovSaveModal();
-    if(act === "ovSaveTo") return ovSaveTo();
+    if(act === "ovSave") return ovDownload();
     if(act === "ovDownload") return ovDownload();
     if(act === "ovReset"){ stState().img = null; stState().ov.text = ""; renderStudioResult(); return; }
     if(act === "saveImg") return saveImgModal();
@@ -1087,7 +1127,10 @@ document.addEventListener("click", async e => {
       if(!r || !p2) return;
       const desc = ($("#svDesc").value || "").trim() || r.prompt.slice(0,240);
       const vd = ($("#svVerdict .on") || {}).dataset;
-      p2.outputs.push({id:uid(), ai:(r.source === "gemini" ? "Gemini (صور) — " + (IMG_LABEL[r.model] || r.model) : "Zhipu — " + (IMG_LABEL[r.model] || r.model)), date: todayISO(), desc, link: r.url, verdict: vd ? vd.v : "acc", at: Date.now()});
+      let imageLink=r.url;
+      if(r.source === "cloudflare"){ try{ imageLink=await shrinkImg(r.url,900,0.72); }catch(e){} }
+      const providerLabel=r.source === "cloudflare" ? "Cloudflare Workers AI" : r.source === "gemini" ? "Gemini (صور)" : "Zhipu";
+      p2.outputs.push({id:uid(), ai:providerLabel + " — " + (IMG_LABEL[r.model] || (r.source === "cloudflare" ? "FLUX.1 schnell" : r.model)), date: todayISO(), desc, link:imageLink, verdict: vd ? vd.v : "acc", at: Date.now()});
       touch(p2); closeModal(); toast("اتحفظ في «" + p2.name + "»");
       return;
     }
@@ -1466,19 +1509,56 @@ function renderChat(){
 }
 function renderImgLine(){
   const model = $("#imgModel").value || "gemini-image";
+  const isCloudflare = model === "cloudflare-ai";
   const isGeminiImage = model === "gemini-image";
   const keyProvider = isGeminiImage ? "gemini" : "zhipu";
   const providerName = isGeminiImage ? "Gemini" : "Zhipu";
-  const keyButton = $$("[data-act=keySettingsImg]")[0];
-  const cost = $("#imgCostLine");
-  const line = $("#imgKeyLine");
-  if(keyButton) keyButton.dataset.keyProvider = keyProvider;
-  if(cost) cost.textContent = isGeminiImage
-    ? "Nano Banana 3 — مستوى Gemini API مدفوع، حوالي $0.034 لصورة 1K، ويستخدم مفتاح Gemini المسجل"
-    : "موديلات Zhipu مدفوعة — تستخدم مفتاح Zhipu المسجل";
-  if(line) line.textContent = getKey(keyProvider)
-    ? "مفتاح " + providerName + " متسجل على جهازك ✓ — التوليد محتاج إنترنت."
-    : "مفتاح " + providerName + " ناقص — اضغط «المفتاح» وحطّه الأول.";
+  const keyButton = $$('[data-act="keySettingsImg"]')[0];
+  const panel = $("#cfProxyPanel"), field = $("#cfProxyUrl");
+  const cost = $("#imgCostLine"), line = $("#imgKeyLine");
+  if(panel) panel.hidden = !isCloudflare;
+  if(field && field.value !== getCloudflareProxy()) field.value = getCloudflareProxy();
+  const secretField=$("#cfProxySecret"); if(secretField && secretField.value !== getCloudflareSecret()) secretField.value=getCloudflareSecret();
+  if(keyButton){ keyButton.dataset.keyProvider = keyProvider; keyButton.hidden = isCloudflare; }
+  if(cost) cost.textContent = isCloudflare
+    ? "مجاني ضمن الحصة اليومية لحساب Cloudflare؛ الاستخدام بعد الحصة قد يحتاج خطة مدفوعة"
+    : isGeminiImage
+      ? "Nano Banana 3 — مستوى Gemini API مدفوع، حوالي $0.034 لصورة 1K، ويستخدم مفتاح Gemini المسجل"
+      : "موديلات Zhipu مدفوعة — تستخدم مفتاح Zhipu المسجل";
+  if(line) line.textContent = isCloudflare
+    ? (!getCloudflareProxy() ? "حط رابط البروكسي الأول — اتبع الخطوات" : !getCloudflareSecret() ? "حط رمز الحماية الأول — اتبع الخطوات" : "رابط البروكسي ورمز الحماية متسجلين على الجهاز ✓ — التوليد محتاج إنترنت.")
+    : getKey(keyProvider)
+      ? "مفتاح " + providerName + " متسجل على جهازك ✓ — التوليد محتاج إنترنت."
+      : "مفتاح " + providerName + " ناقص — اضغط «المفتاح» وحطّه الأول.";
+}
+async function cloudflareImageCall(prompt){
+  const raw=getCloudflareProxy();
+  if(!raw) { const e=new Error("حط رابط البروكسي الأول — اتبع الخطوات"); e.code="cf-proxy-missing"; throw e; }
+  const secret=getCloudflareSecret();
+  if(!secret) { const e=new Error("حط رمز الحماية الأول — اتبع الخطوات"); e.code="cf-secret-missing"; throw e; }
+  let endpoint;
+  try{ endpoint=new URL(raw); if(endpoint.protocol !== "https:" && endpoint.hostname !== "localhost") throw new Error(); }
+  catch(e){ const x=new Error("رابط البروكسي غلط — استخدم رابط HTTPS كامل"); x.code="cf-proxy-url"; throw x; }
+  const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),180000);
+  let res;
+  try{
+    res=await fetch(endpoint.href,{method:"POST",mode:"cors",headers:{"Content-Type":"application/json","x-warsha-key":secret},body:JSON.stringify({prompt,steps:4}),signal:ctrl.signal});
+  }catch(e){
+    if(e && e.name === "AbortError") throw new Error("الطلب اتأخر — اتأكد إن الوركر منشور وجرب تاني");
+    throw new Error("رابط غلط أو الوركر مش منشور — راجع رابط Workers.dev واتأكد من اتصال الإنترنت");
+  }finally{ clearTimeout(timer); }
+  let data=null;
+  try{ data=await res.json(); }catch(e){}
+  if(!res.ok){
+    const code=String(data && data.code || "").toLowerCase(), detail=String(data && (data.error || data.message) || "").toLowerCase();
+    if(res.status===429 || res.status===402 || /quota|daily|neurons/.test(code+" "+detail)) throw new Error("حصة Cloudflare Workers AI اليومية خلصت — جرّب بعد إعادة ضبط الحصة أو راجع الخطة");
+    if(res.status===404 || res.status===405 || res.status>=500) throw new Error((data && data.error) || "الوركر مش منشور أو ربط AI مش متضاف — راجع Deploy وSettings → Bindings");
+    throw new Error((data && data.error) || "Cloudflare رفض الطلب — راجع رابط الوركر وإعداد AI binding");
+  }
+  const image=String((data && (data.image || data.dataURI || data.dataUrl)) || "");
+  if(!image) throw new Error("الوركر رجع من غير صورة — راجع استجابة Workers AI");
+  const dataUrl=/^data:image\//i.test(image) ? image : "data:" + String(data.mimeType || "image/jpeg") + ";base64," + image;
+  return {url:dataUrl,previewUrl:"",mimeType:data.mimeType || "image/jpeg"};
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1560,13 +1640,19 @@ async function genImage(){
   const prompt = $("#imgPrompt").value.trim();
   if(!prompt){ toast("اكتب وصف الأول"); const el = $("#imgPrompt"); if(el) el.focus(); return; }
   const model = $("#imgModel").value || "gemini-image";
+  const isCloudflare = model === "cloudflare-ai";
   const isGeminiImage = model === "gemini-image";
   const isVideo = /^cogvideox/.test(model);
   const keyProvider = isGeminiImage ? "gemini" : "zhipu";
   const providerName = isGeminiImage ? "Gemini" : "Zhipu";
   const key = getKey(keyProvider);
   const st = $("#imgStatus"), out = $("#imgOut");
-  if(!key){
+  if(isCloudflare && (!getCloudflareProxy() || !getCloudflareSecret())){
+    if(st) st.textContent=!getCloudflareProxy() ? "حط رابط البروكسي الأول — اتبع الخطوات" : "حط رمز الحماية الأول — اتبع الخطوات";
+    if(out) out.innerHTML=`<div class="row wrap-r"><button class="btn sm primary" data-act="cfProxySettings">إعداد الرابط</button></div>`;
+    return;
+  }
+  if(!isCloudflare && !key){
     if(st) st.textContent = "مفتاح " + providerName + " ناقص — اضغط «المفتاح» وحطّه الأول";
     if(out) out.innerHTML = `<div class="row wrap-r"><button class="btn sm primary" data-act="keySettingsImg" data-key-provider="${keyProvider}">المفتاح</button></div>`;
     return;
@@ -1576,15 +1662,16 @@ async function genImage(){
   if(out) out.innerHTML = "";
   const startAt=Date.now();
   let progressTimer=null;
-  if(isGeminiImage){
+  if(isGeminiImage || isCloudflare){
     if(st) st.textContent = "بيولّد… (" + arNum(0) + " ثانية)";
     progressTimer=setInterval(()=>{ if(st) st.textContent="بيولّد… (" + arNum(Math.floor((Date.now()-startAt)/1000)) + " ثانية)"; },1000);
   }else if(st) st.textContent = isVideo ? "بجهّز الفيديو… ده بياخد دقيقة أو أكتر" : "بولّد الصورة…";
   try{
     let url="", previewUrl="";
-    if(isGeminiImage){
-      const result=await geminiImageCall(prompt,key);
-      url=result.url; previewUrl=result.previewUrl;
+    if(isCloudflare){
+      const result=await cloudflareImageCall(prompt); url=result.url; previewUrl=result.previewUrl;
+    }else if(isGeminiImage){
+      const result=await geminiImageCall(prompt,key); url=result.url; previewUrl=result.previewUrl;
     }else if(isVideo){
       const r=await zhipuCall("/videos/generations", {method:"POST", body:JSON.stringify({model, prompt})}, key, 60000);
       const id=r && r.id;
@@ -1605,14 +1692,16 @@ async function genImage(){
       url=(d && (d.url || (d.b64_json ? "data:image/png;base64,"+d.b64_json : ""))) || "";
       if(!url) throw new Error("مفيش صورة رجعت من Zhipu — جرّب تاني");
     }
-    ui.img={url, previewUrl, kind:isVideo ? "video" : "image", model, prompt, source:isGeminiImage ? "gemini" : "zhipu"};
+    ui.img={url, previewUrl, kind:isVideo ? "video" : "image", model, prompt, source:isCloudflare ? "cloudflare" : isGeminiImage ? "gemini" : "zhipu"};
     if(st) st.textContent="خلص ✓";
     renderImgResult();
   }catch(err){
     const billing= isGeminiImage && err && err.code === "gemini-billing";
-    if(st) st.textContent = billing ? "حساب جيميناي محتاج رصيد لتوليد الصور" : ((err && err.message) || "حصل خطأ");
+    const msg=(err && err.message) || "حصل خطأ";
+    if(st) st.textContent = billing ? "حساب جيميناي محتاج رصيد لتوليد الصور" : msg;
     if(out){
-      if(billing) out.innerHTML = `<div class="row wrap-r"><a class="btn sm primary" href="https://aistudio.google.com/billing" target="_blank" rel="noopener">افتح فاتورة جوجل</a><button class="btn sm" data-act="retryImage">إعادة</button></div>`;
+      if(isCloudflare && err && (err.code === "cf-proxy-missing" || err.code === "cf-secret-missing")) out.innerHTML=`<div class="row wrap-r"><button class="btn sm primary" data-act="cfProxySettings">إعداد البروكسي</button></div>`;
+      else if(billing) out.innerHTML = `<div class="row wrap-r"><a class="btn sm primary" href="https://aistudio.google.com/billing" target="_blank" rel="noopener">افتح فاتورة جوجل</a><button class="btn sm" data-act="retryImage">إعادة</button></div>`;
       else out.innerHTML = `<div class="row wrap-r"><button class="btn sm primary" data-act="retryImage">إعادة</button></div>`;
     }
   }finally{
@@ -1895,8 +1984,118 @@ function saveAnswerModal(msg){
 }
 
 /* ---------- الاستوديو ---------- */
+const STUDIO_FOLDER_DB = "warsha-studio-folders";
+const STUDIO_FOLDER_STORE = "handles";
+const STUDIO_FOLDER_ID = "image-output";
+const STUDIO_FILE_COUNTER_KEY = "warsha:studio:download-counter";
+let studioFolderDbPromise = null;
+function studioFolderDB(){
+  if(!window.indexedDB) return Promise.reject(new Error("تخزين اختيار الفولدر مش متاح في المتصفح"));
+  if(!studioFolderDbPromise) studioFolderDbPromise = new Promise((resolve,reject)=>{
+    const req=indexedDB.open(STUDIO_FOLDER_DB,1);
+    req.onupgradeneeded=()=>{ if(!req.result.objectStoreNames.contains(STUDIO_FOLDER_STORE)) req.result.createObjectStore(STUDIO_FOLDER_STORE); };
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error || new Error("مش قادر أفتح تخزين الفولدر"));
+  });
+  return studioFolderDbPromise;
+}
+async function loadStudioFolder(){
+  const db=await studioFolderDB();
+  return new Promise((resolve,reject)=>{ const tx=db.transaction(STUDIO_FOLDER_STORE,"readonly"), req=tx.objectStore(STUDIO_FOLDER_STORE).get(STUDIO_FOLDER_ID); req.onsuccess=()=>resolve(req.result || null); req.onerror=()=>reject(req.error); });
+}
+async function storeStudioFolder(handle){
+  const db=await studioFolderDB();
+  return new Promise((resolve,reject)=>{ const tx=db.transaction(STUDIO_FOLDER_STORE,"readwrite"); tx.objectStore(STUDIO_FOLDER_STORE).put(handle,STUDIO_FOLDER_ID); tx.oncomplete=()=>resolve(true); tx.onerror=()=>reject(tx.error || new Error("مش قادر أحفظ اختيار الفولدر")); });
+}
+async function forgetStudioFolder(){
+  const db=await studioFolderDB();
+  return new Promise((resolve,reject)=>{ const tx=db.transaction(STUDIO_FOLDER_STORE,"readwrite"); tx.objectStore(STUDIO_FOLDER_STORE).delete(STUDIO_FOLDER_ID); tx.oncomplete=()=>resolve(true); tx.onerror=()=>reject(tx.error); });
+}
+async function studioFolderPermission(handle, ask){
+  if(!handle || !handle.queryPermission) return false;
+  let permission=await handle.queryPermission({mode:"readwrite"});
+  if(permission !== "granted" && ask && permission === "prompt" && handle.requestPermission) permission=await handle.requestPermission({mode:"readwrite"});
+  return permission === "granted";
+}
+async function studioFolderTarget(ask){
+  try{
+    const handle=await loadStudioFolder();
+    if(!handle) return null;
+    if(await studioFolderPermission(handle,ask)) return handle;
+    const line=$("#stFolderStatus"); if(line) line.textContent="المتصفح محتاج موافقة كتابة للمجلد؛ هنستخدم التنزيل العادي لو الموافقة مش متاحة";
+  }catch(e){ const line=$("#stFolderStatus"); if(line) line.textContent="مش قادر أقرأ المجلد المحفوظ؛ هنستخدم التنزيل العادي"; }
+  return null;
+}
+async function chooseStudioFolder(){
+  if(!window.showDirectoryPicker){ toast("اختيار فولدر مش مدعوم هنا — الصور هتنزل في التنزيلات"); return; }
+  try{
+    const handle=await window.showDirectoryPicker({id:"warsha-image-output",mode:"readwrite"});
+    if(!(await studioFolderPermission(handle,true))){ toast("المتصفح ما ادّاش إذن كتابة للمجلد؛ هتستخدم التنزيلات العادية"); return; }
+    try{ await storeStudioFolder(handle); }catch(e){ toast("الفولدر اتحدد للجلسة دي، بس المتصفح مش قادر يفتكره للمرة الجاية"); }
+    renderStudioFolderStatus(); toast("اتحدد فولدر تنزيل الصور: " + handle.name);
+  }catch(e){ if(e && e.name !== "AbortError") toast("مش قادر أختار الفولدر؛ استخدم التنزيل العادي"); }
+}
+async function clearStudioFolder(){
+  try{ await forgetStudioFolder(); }catch(e){}
+  renderStudioFolderStatus(); toast("الصور هتنزل في تنزيلات المتصفح");
+}
+async function renderStudioFolderStatus(){
+  const el=$("#stFolderStatus"); if(!el) return;
+  if(!window.showDirectoryPicker){ el.textContent="اختيار فولدر مش مدعوم هنا — التنزيل العادي شغال"; return; }
+  try{ const h=await loadStudioFolder(); el.textContent=h ? "الفولدر المحفوظ: " + h.name + " · قد يطلب المتصفح موافقة تاني" : "الصور هتنزل في تنزيلات المتصفح"; }
+  catch(e){ el.textContent="الصور هتنزل في تنزيلات المتصفح"; }
+}
+function studioLocalDate(){
+  const d=new Date(), pad=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+}
+function nextStudioFilename(mime){
+  const date=studioLocalDate(); let rec={};
+  try{ rec=JSON.parse(localStorage.getItem(STUDIO_FILE_COUNTER_KEY) || "{}"); }catch(e){}
+  const seq=rec.date === date ? (Number(rec.seq) || 0)+1 : 1;
+  try{ localStorage.setItem(STUDIO_FILE_COUNTER_KEY,JSON.stringify({date,seq})); }catch(e){}
+  const type=String(mime || "").toLowerCase(), ext=type.includes("png") ? "png" : "jpg";
+  return date+"-"+String(seq).padStart(3,"0")+"."+ext;
+}
+async function blobFromStudioImage(source){
+  if(source instanceof Blob) return source;
+  const response=await fetch(source,{cache:"no-store"});
+  if(!response.ok) throw new Error("مش قادر أجهّز ملف الصورة للتنزيل");
+  return response.blob();
+}
+function browserDownloadBlob(blob,name){
+  const url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download=name; a.style.display="none"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function downloadStudioImage(source,target){
+  let blob;
+  try{ blob=await blobFromStudioImage(source); }
+  catch(e){
+    if(typeof source === "string" && /^https?:\/\//i.test(source)){
+      const name=nextStudioFilename(/\.png(?:[?#]|$)/i.test(source) ? "image/png" : "image/jpeg");
+      const a=document.createElement("a"); a.href=source; a.download=name; a.target="_blank"; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove();
+      return {name,folder:false,fallback:true};
+    }
+    throw e;
+  }
+  const mime=blob.type || (/^data:image\/png/i.test(String(source)) ? "image/png" : "image/jpeg");
+  const name=nextStudioFilename(mime);
+  if(target){
+    try{
+      if(await studioFolderPermission(target,false)){
+        const file=await target.getFileHandle(name,{create:true}), writer=await file.createWritable();
+        await writer.write(blob); await writer.close();
+        return {name,folder:true};
+      }
+    }catch(e){}
+  }
+  browserDownloadBlob(blob,name);
+  return {name,folder:false};
+}
+
 const STUDIO_MODELS = [
   {id:"gemini-image", label:"Gemini — Nano Banana 3", key:"gemini", cost:"٠٫٠٣٤ دولار للصورة"},
+  {id:"cloudflare-ai", label:"Cloudflare Workers AI (مجاني ضمن الحصة اليومية) — FLUX.1 schnell", key:"", cost:"مجاني ضمن الحصة اليومية"},
   {id:"cogView-4-250304", label:"CogView-4 — Zhipu", key:"zhipu", cost:"٠٫٠١ دولار للصورة"},
   {id:"glm-image", label:"GLM-Image — Zhipu", key:"zhipu", cost:"٠٫٠١٥ دولار للصورة"}
 ];
@@ -1938,13 +2137,6 @@ function fillStudioSelects(){
   const a = $("#stStyle"), b = $("#stbStyle");
   if(a){ a.innerHTML = opts; a.value = list.some(x => x.id === s.styleId) ? s.styleId : (list[0] ? list[0].id : ""); s.styleId = a.value; }
   if(b){ b.innerHTML = opts; b.value = list.some(x => x.id === s.batchStyle) ? s.batchStyle : (list[0] ? list[0].id : ""); s.batchStyle = b.value; }
-  const pr = $("#stbProject");
-  if(pr){
-    pr.innerHTML = state.projects.length ? state.projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("") : `<option value="">مفيش مشاريع</option>`;
-    if(state.projects.some(p => p.id === s.batchProject)) pr.value = s.batchProject;
-    else if(ui.pid && state.projects.some(p => p.id === ui.pid)) pr.value = ui.pid;
-    s.batchProject = pr.value;
-  }
   const mm = $("#stModel");
   if(mm){
     mm.innerHTML = STUDIO_MODELS.map(m => `<option value="${m.id}">${esc(m.label)}</option>`).join("");
@@ -1952,12 +2144,16 @@ function fillStudioSelects(){
     s.modelId = mm.value;
   }
 }
+
 function renderStudioKeyLine(){
-  const el = $("#stKeyLine");
-  if(!el) return;
-  const m = studioModel(stState().modelId);
-  const name = (PROVIDERS[m.key] || {}).name || m.key;
-  el.textContent = (getKey(m.key) ? "مفتاح " + name + " متسجل ✓" : "مفتاح " + name + " ناقص") + " · " + m.cost;
+  const el=$("#stKeyLine"); if(!el) return;
+  const m=studioModel(stState().modelId), isCloudflare=m.id === "cloudflare-ai";
+  const keyButton=$$('[data-act="studioKey"]')[0], proxyButton=$("#stProxySettings");
+  if(keyButton) keyButton.hidden=isCloudflare;
+  if(proxyButton) proxyButton.hidden=!isCloudflare;
+  el.textContent=isCloudflare
+    ? (!getCloudflareProxy() ? "حط رابط البروكسي الأول — اتبع الخطوات" : !getCloudflareSecret() ? "حط رمز الحماية الأول — اتبع الخطوات" : "رابط البروكسي ورمز الحماية متسجلين على الجهاز ✓") + " · " + m.cost
+    : (getKey(m.key) ? "مفتاح " + ((PROVIDERS[m.key] || {}).name || m.key) + " متسجل ✓" : "مفتاح " + ((PROVIDERS[m.key] || {}).name || m.key) + " ناقص") + " · " + m.cost;
 }
 function renderStudio(){
   ui.screen = "studio";
@@ -1972,6 +2168,7 @@ function renderStudio(){
   renderStudioKeyLine();
   renderBatchList();
   renderStudioResult();
+  renderStudioFolderStatus();
 }
 function renderBatchList(){
   const s = stState(), box = $("#stbList"), cnt = $("#stbCount");
@@ -1984,7 +2181,8 @@ function renderBatchList(){
     return `<div class="batchrow ${cls}">
       <span class="t">${arNum(i + 1)}. ${esc(b.text)}</span>
       ${b.msg ? `<span class="studiohint">${esc(String(b.msg).slice(0, 70))}</span>` : ""}
-      ${b.st === "done" ? `<button class="icon-btn" data-act="ovOpen" data-id="${i}" title="اكتب نص على الصورة" aria-label="نص">${ICON.edit}</button>` : ""}
+      ${b.name ? `<span class="studiohint">${esc(b.name)}</span>` : ""}
+      ${b.img ? `<button class="icon-btn" data-act="ovOpen" data-id="${i}" title="اكتب نص على الصورة" aria-label="نص">${ICON.edit}</button>` : ""}
       <span class="st">${label}</span>
     </div>`;
   }).join("");
@@ -2069,8 +2267,7 @@ function renderStudioResult(){
       <div class="field"><label>اللون</label><div class="row" style="gap:8px"><input type="color" id="ovColor" value="${esc(o.color)}"><div class="swatches" id="ovSw">${OV_COLORS.map(c => `<button type="button" class="swatch ${c === o.color ? "on" : ""}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div></div></div>
     </div>
     <div class="row wrap-r" style="gap:8px">
-      <button class="btn primary" data-act="ovSave">حفظ كمخرج</button>
-      <button class="btn sm" data-act="ovDownload">تنزيل الصورة</button>
+      <button class="btn primary" data-act="ovDownload">تنزيل الصورة بالنص</button>
       <button class="btn sm quiet" data-act="ovReset">صورة تانية</button>
     </div>
     <div class="studiohint">${esc(s.img.label || "صورة")}${s.img.fromUpload ? " · من جهازك" : ""}</div>
@@ -2108,96 +2305,89 @@ async function urlToDataUrl(url){
     fr.readAsDataURL(b);
   });
 }
-function pushStudioOutput(pid, ai, desc, link){
-  const p = proj(pid);
-  if(!p) return false;
-  p.outputs.push({id:uid(), ai, date:todayISO(), desc:String(desc || ""), link, verdict:"acc", at:Date.now()});
-  touch(p);
-  return true;
-}
 async function studioImage(prompt, modelId){
-  const m = studioModel(modelId);
-  const key = getKey(m.key);
-  const name = (PROVIDERS[m.key] || {}).name || m.key;
+  const m=studioModel(modelId);
+  if(m.id === "cloudflare-ai"){
+    const r=await cloudflareImageCall(prompt);
+    return {url:r.url,dataUrl:r.url,label:"Cloudflare Workers AI — FLUX.1 schnell"};
+  }
+  const key=getKey(m.key), name=(PROVIDERS[m.key] || {}).name || m.key;
   if(!key) throw new Error("مفتاح " + name + " ناقص — اضغط «المفتاح» وحطه الأول");
   if(m.id === "gemini-image"){
-    const r = await geminiImageCall(prompt, key);
-    return {url:r.url, dataUrl:r.url, label:"Gemini — " + (IMG_LABEL[m.id] || m.id)};
+    const r=await geminiImageCall(prompt,key);
+    return {url:r.url,dataUrl:r.url,label:"Gemini — " + (IMG_LABEL[m.id] || m.id)};
   }
-  const r = await zhipuCall("/images/generations", {method:"POST", body:JSON.stringify({model:m.id, prompt})}, key, 150000);
-  const d = r && r.data && r.data[0];
-  const url = d && (d.url || (d.b64_json ? "data:image/png;base64," + d.b64_json : ""));
+  const r=await zhipuCall("/images/generations", {method:"POST", body:JSON.stringify({model:m.id,prompt})}, key, 150000);
+  const d=r && r.data && r.data[0];
+  const url=d && (d.url || (d.b64_json ? "data:image/png;base64," + d.b64_json : ""));
   if(!url) throw new Error("مفيش صورة رجعت من " + name + " — جرّب تاني");
-  let dataUrl = "";
-  try{ dataUrl = await urlToDataUrl(url); }catch(e){ dataUrl = ""; }
-  return {url, dataUrl, label:name + " — " + (IMG_LABEL[m.id] || m.id)};
+  let dataUrl="";
+  try{ dataUrl=await urlToDataUrl(url); }catch(e){ dataUrl=""; }
+  return {url,dataUrl,label:name + " — " + (IMG_LABEL[m.id] || m.id)};
 }
 async function studioGen(){
-  const s = stState();
+  const s=stState();
   if(s.busy){ toast("فيه توليد شغال دلوقتي"); return; }
-  const style = styleById(($("#stStyle") || {}).value);
-  const topic = (($("#stTopic") || {}).value || "").trim();
+  const style=styleById(( $("#stStyle") || {}).value);
+  const topic=(($("#stTopic") || {}).value || "").trim();
   if(!style){ toast("اختار ستايل الأول"); return; }
-  if(!topic){ toast("اكتب الموضوع الأول"); const el = $("#stTopic"); if(el) el.focus(); return; }
-  const modelId = ($("#stModel") || {}).value || s.modelId;
-  s.modelId = modelId;
-  const stEl = $("#stStatus");
-  s.busy = true;
-  const btn = document.querySelector('[data-act="studioGen"]');
-  if(btn){ btn.disabled = true; btn.textContent = "بيولّد…"; }
-  if(stEl) stEl.textContent = "بيولّد… (" + arNum(0) + " ثانية)";
-  const t0 = Date.now();
-  const timer = setInterval(() => { if(stEl) stEl.textContent = "بيولّد… (" + arNum(Math.floor((Date.now() - t0) / 1000)) + " ثانية)"; }, 1000);
+  if(!topic){ toast("اكتب الموضوع الأول"); const el=$("#stTopic"); if(el) el.focus(); return; }
+  const modelId=( $("#stModel") || {}).value || s.modelId;
+  s.modelId=modelId; s.busy=true;
+  const stEl=$("#stStatus"), btn=document.querySelector('[data-act="studioGen"]');
+  if(btn){ btn.disabled=true; btn.textContent="بيولّد…"; }
+  if(stEl) stEl.textContent="بيولّد… ("+arNum(0)+" ثانية)";
+  const t0=Date.now(), timer=setInterval(()=>{ if(stEl) stEl.textContent="بيولّد… ("+arNum(Math.floor((Date.now()-t0)/1000))+" ثانية)"; },1000);
   try{
-    const r = await studioImage(studioPrompt(style, topic), modelId);
-    s.img = r;
-    if(stEl) stEl.textContent = "خلص ✓ — اكتب النص العربي تحت لو عايز";
-    renderStudioResult();
-    const res = $("#studioResult"); if(res) res.scrollIntoView({block:"start", behavior:"smooth"});
+    const folder=await studioFolderTarget(true);
+    const r=await studioImage(studioPrompt(style,topic),modelId);
+    s.img=r; renderStudioResult();
+    const saved=await downloadStudioImage(r.dataUrl || r.url,folder);
+    const where=saved.folder ? " في المجلد المختار" : " في تنزيلات المتصفح";
+    if(stEl) stEl.textContent="خلص ✓ — الصورة اتنزّلت "+saved.name+where+". اكتب النص العربي تحت لو عايز نسخة تانية.";
+    const res=$("#studioResult"); if(res) res.scrollIntoView({block:"start",behavior:"smooth"});
   }catch(err){
-    const msg = (err && err.message) || "حصل خطأ";
-    if(stEl) stEl.textContent = msg;
+    const msg=(err && err.message) || "حصل خطأ";
+    if(stEl) stEl.textContent=msg;
     toast(msg);
   }finally{
-    clearInterval(timer);
-    s.busy = false;
-    const b2 = document.querySelector('[data-act="studioGen"]');
-    if(b2){ b2.disabled = false; b2.textContent = "ولّد"; }
+    clearInterval(timer); s.busy=false;
+    const b2=document.querySelector('[data-act="studioGen"]'); if(b2){ b2.disabled=false; b2.textContent="ولّد"; }
   }
 }
+
 async function studioBatchRun(){
-  const s = stState();
+  const s=stState();
   if(s.busy){ toast("فيه توليد شغال دلوقتي"); return; }
-  const style = styleById(($("#stbStyle") || {}).value);
-  const pid = ($("#stbProject") || {}).value;
-  const modelId = ($("#stModel") || {}).value || s.modelId;
-  const topics = (($("#stbTopics") || {}).value || "").split("\n").map(x => x.trim()).filter(Boolean);
+  const style=styleById(( $("#stbStyle") || {}).value);
+  const modelId=( $("#stModel") || {}).value || s.modelId;
+  const topics=(($("#stbTopics") || {}).value || "").split("\n").map(x=>x.trim()).filter(Boolean);
   if(!style){ toast("اختار ستايل للدفعة"); return; }
-  if(!topics.length){ toast("اكتب موضوع في كل سطر"); const el = $("#stbTopics"); if(el) el.focus(); return; }
-  if(!pid){ toast("اختار المشروع اللي هتتحفظ فيه"); return; }
-  s.busy = true; s.stop = false; s.modelId = modelId;
-  s.batch = topics.map(t => ({text:t, st:"wait"}));
-  renderBatchList();
-  const stEl = $("#stStatus");
-  for(let i = 0; i < s.batch.length; i++){
-    if(s.stop){ s.batch[i].st = "stop"; renderBatchList(); continue; }
-    s.batch[i].st = "run"; renderBatchList();
-    if(stEl) stEl.textContent = "الدفعة: " + arNum(i + 1) + " من " + arNum(s.batch.length);
-    try{
-      const r = await studioImage(studioPrompt(style, s.batch[i].text), modelId);
-      const prev = await shrinkImg(r.dataUrl || r.url, 900, 0.72);
-      pushStudioOutput(pid, "استوديو — " + r.label, s.batch[i].text, prev);
-      s.batch[i].st = "done"; s.batch[i].img = r;
-    }catch(err){
-      s.batch[i].st = "err"; s.batch[i].msg = (err && err.message) || "خطأ";
+  if(!topics.length){ toast("اكتب موضوع في كل سطر"); const el=$("#stbTopics"); if(el) el.focus(); return; }
+  s.busy=true; s.stop=false; s.modelId=modelId;
+  s.batch=topics.map(t=>({text:t,st:"wait"})); renderBatchList();
+  const stEl=$("#stStatus");
+  try{
+    const folder=await studioFolderTarget(true);
+    for(let i=0;i<s.batch.length;i++){
+      if(s.stop){ s.batch[i].st="stop"; renderBatchList(); continue; }
+      s.batch[i].st="run"; renderBatchList();
+      if(stEl) stEl.textContent="الدفعة: "+arNum(i+1)+" من "+arNum(s.batch.length);
+      try{
+        const r=await studioImage(studioPrompt(style,s.batch[i].text),modelId);
+        s.batch[i].img=r;
+        const saved=await downloadStudioImage(r.dataUrl || r.url,folder);
+        s.batch[i].name=saved.name; s.batch[i].st="done";
+        if(!folder && i+1<s.batch.length) await sleep(350);
+      }catch(err){ s.batch[i].st="err"; s.batch[i].msg=(err && err.message) || "خطأ في التنزيل"; }
+      renderBatchList();
     }
-    renderBatchList();
-  }
-  s.busy = false;
-  const done = s.batch.filter(b => b.st === "done").length;
-  if(stEl) stEl.textContent = "خلصت الدفعة: " + arNum(done) + " من " + arNum(s.batch.length) + " — اتخزنوا في المشروع";
-  toast("خلصت الدفعة (" + arNum(done) + " من " + arNum(s.batch.length) + ")");
+    const done=s.batch.filter(b=>b.st === "done").length;
+    if(stEl) stEl.textContent="خلصت الدفعة: "+arNum(done)+" من "+arNum(s.batch.length)+" — الصور اتنزّلت كملفات";
+    toast("خلصت الدفعة ("+arNum(done)+" من "+arNum(s.batch.length)+")");
+  }finally{ s.busy=false; }
 }
+
 function styleForm(sp){
   const isNew = !sp, d = sp || {name:"", desc:"", img:""};
   ui.styleImg = d.img || "";
@@ -2245,86 +2435,17 @@ function ovTextDesc(){
   const t = String(stState().ov.text || "").replace(/\s+/g, " ").trim();
   return t ? t.slice(0, 160) : "صورة من الاستوديو";
 }
-function ovSaveModal(){
-  const s = stState();
-  if(!s.img){ toast("ولّد صورة الأول"); return; }
-  if(!state.projects.length){ toast("مفيش مشاريع — اعمل مشروع الأول"); return; }
-  const def = ui.pid || state.projects[0].id;
-  openModal(`<div class="mh"><h3>حفظ الصورة بالنص</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
-    <div class="mb">
-      <div class="field"><label>المشروع</label><select id="ovProject">${state.projects.map(p => `<option value="${p.id}" ${p.id === def ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
-      <div class="field"><label>الوصف اللي هيتسجل</label><textarea id="ovDesc" rows="3">${esc(ovTextDesc())}</textarea></div>
-      <p class="muted small" style="margin:0">النسخة اللي بتتحفظ في المخرج مصغّرة، والنسخة الكاملة تنزّلها من «تنزيل الصورة».</p>
-    </div>
-    <div class="mf"><button class="btn primary" data-act="ovSaveTo">حفظ</button><button class="btn quiet" data-act="closeModal">إلغاء</button></div>`);
-}
-async function ovSaveTo(){
-  const s = stState();
-  const c = $("#ovCanvas");
-  const pid = ($("#ovProject") || {}).value;
-  const desc = (($("#ovDesc") || {}).value || "").trim() || ovTextDesc();
-  if(!s.img || !c || !pid) return;
-  let full = "";
-  try{ full = c.toDataURL("image/png"); }
-  catch(e){ toast("الصورة دي مش بتسمح بالتعديل — نزّلها وارفعها من «من صورة عندك»"); return; }
-  const prev = await shrinkImg(full, 1000, 0.75);
-  if(pushStudioOutput(pid, "استوديو — " + (s.img.label || "صورة"), desc, prev)){
-    const p = proj(pid);
-    closeModal(); toast("اتحفظت في «" + ((p && p.name) || "") + "»");
-  }
-}
-function ovDownload(){
-  const c = $("#ovCanvas");
-  if(!c) return;
-  let url = "";
-  try{ url = c.toDataURL("image/png"); }catch(e){ toast("مش قادر أجهّز الصورة"); return; }
-  const a = document.createElement("a");
-  a.href = url; a.download = "warsha-studio-" + todayISO() + ".png";
-  document.body.appendChild(a); a.click(); a.remove();
-  toast("نزلت الصورة");
+async function ovDownload(){
+  const c=$("#ovCanvas");
+  if(!c){ toast("الصورة مش جاهزة للتنزيل"); return; }
+  let url="";
+  try{ url=c.toDataURL("image/png"); }catch(e){ toast("مش قادر أجهّز الصورة"); return; }
+  try{
+    const folder=await studioFolderTarget(true), saved=await downloadStudioImage(url,folder);
+    toast("اتنزّلت الصورة بالنص: "+saved.name+(saved.folder ? " في المجلد المختار" : " في تنزيلات المتصفح"));
+  }catch(e){ toast((e && e.message) || "مش قادر أنزّل الصورة"); }
 }
 
-/* ---------- الحفظ التلقائي والاختصارات ---------- */
-let pTimer = null;
-document.addEventListener("input", e => {
-  if(e.target.id === "ovText" && ui.studio){ ui.studio.ov.text = e.target.value; drawOverlay(); return; }
-  if(e.target.id === "ovSize" && ui.studio){ ui.studio.ov.size = +e.target.value; const sv = $("#ovSizeVal"); if(sv) sv.textContent = arNum(ui.studio.ov.size); drawOverlay(); return; }
-  if(e.target.id === "ovColor" && ui.studio){ ui.studio.ov.color = e.target.value; drawOverlay(); return; }
-  if(e.target.id === "prompt"){
-    const p = proj(ui.pid); if(!p) return;
-    p.masterPrompt = e.target.value;
-    clearTimeout(pTimer);
-    pTimer = setTimeout(() => { p.updatedAt = Date.now(); save(); }, 450);
-  }
-  if(e.target.id === "svcPrompt"){
-    state.prompt = e.target.value;
-    clearTimeout(pTimer);
-    pTimer = setTimeout(save, 400);
-  }
-});
-document.addEventListener("keydown", e => {
-  if(e.key === "Escape" && $("#ov").classList.contains("on")) return closeModal();
-  if(e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.id === "chatInput"){ e.preventDefault(); sendChat(); }
-  if(e.key === "Enter" && e.target.id === "wText"){ e.preventDefault(); const b = document.querySelector('[data-act="addWait"]'); if(b) b.click(); }
-  if(e.key === "Enter" && e.target.id === "taskInput"){ e.preventDefault(); const b = document.querySelector('[data-act="taskSave"]'); if(b) b.click(); }
-  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); save(); toast("اتحفظ"); }
-});
-
-document.addEventListener("change", e => {
-  if(e.target.id === "ovFont" && ui.studio){ ui.studio.ov.font = e.target.value; drawOverlay(); return; }
-  if(e.target.id === "stImgFile"){
-    const f = e.target.files && e.target.files[0]; e.target.value = "";
-    if(!f) return;
-    if(!/^image\//.test(f.type)){ toast("اختار صورة"); return; }
-    if(f.size > 20 * 1024 * 1024){ toast("الصورة كبيرة — الحد ٢٠ ميجا"); return; }
-    const fr = new FileReader();
-    fr.onload = async () => { ui.styleImg = await shrinkImg(fr.result, 700, 0.7); renderStyleImgPrev(); toast("اتحطت الصورة المرجعية"); };
-    fr.onerror = () => toast("مش قادر أقرا الصورة");
-    fr.readAsDataURL(f);
-  }
-});
-
-/* ---------- PWA ---------- */
 function initPWA(){
   try{
     const c = document.createElement("canvas"); c.width = c.height = 512;
@@ -2377,6 +2498,13 @@ function init(){
     r.readAsDataURL(f);
   });
   $("#imgModel").addEventListener("change", renderImgLine);
+  document.addEventListener("input", e => {
+    if(e.target && (e.target.id === "cfProxyUrl" || e.target.id === "cfProxySecret")){
+      const raw=e.target.value.trim();
+      if(e.target.id === "cfProxyUrl") setCloudflareProxy(raw); else setCloudflareSecret(raw);
+      renderImgLine(); renderStudioKeyLine();
+    }
+  });
   $("#chatMode").addEventListener("click", e => {
     const b = e.target.closest("[data-mode]"); if(!b) return;
     ui.chatMode = b.dataset.mode === "img" ? "img" : "chat";
@@ -2413,8 +2541,6 @@ function init(){
   const inw = $("#i-newstyle"); if(inw) inw.innerHTML = ICON.plus;
   const smSel = $("#stModel");
   if(smSel) smSel.addEventListener("change", e => { stState().modelId = e.target.value; save(); renderStudioKeyLine(); });
-  const sbSel = $("#stbProject");
-  if(sbSel) sbSel.addEventListener("change", e => { stState().batchProject = e.target.value; save(); });
   const stA = $("#stStyle");
   if(stA) stA.addEventListener("change", e => { stState().styleId = e.target.value; save(); });
   const stB = $("#stbStyle");
