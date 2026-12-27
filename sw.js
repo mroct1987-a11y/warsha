@@ -1,5 +1,5 @@
 /* ورشة — service worker */
-const CACHE = "warsha-v1.1.0";
+const CACHE = "warsha-v1.2.1";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {

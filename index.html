@@ -204,6 +204,37 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
 .smini{display:flex;gap:2px}
 .smini .icon-btn{width:32px;height:32px;border:0;background:transparent;color:var(--muted)}
 .smini .icon-btn:hover{background:var(--soft);color:var(--accent)}
+.muse-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;margin-inline-start:auto;padding:0;flex:0 0 auto;transition:border-color .12s,transform .12s}
+.muse-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.muse-btn img{width:26px;height:26px;object-fit:contain;display:block}
+.vpnbadge{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;line-height:1.4;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:8px;padding:5px 9px}
+.vpnbadge svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.vpnnote{display:flex;align-items:flex-start;gap:10px;font-size:14.5px;font-weight:600;line-height:1.65;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:11px;padding:12px 14px}
+.vpnnote svg{width:19px;height:19px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-top:3px}
+
+/* الشات */
+.chathead{margin:18px 0 12px}
+.chatlog{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;scroll-margin-bottom:90px}
+.msg{padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:var(--surface);max-width:92%;min-width:150px}
+.msg.me{align-self:flex-start;background:var(--soft);border-color:var(--line)}
+.msg.ai{align-self:flex-end}
+.msg.err{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.msg .who{font-size:11.5px;font-weight:800;color:var(--muted);display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.msg .txt{white-space:pre-wrap;word-break:break-word;line-height:1.8}
+.msg .macts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.msg .macts .btn{min-height:32px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.msg .macts svg{width:14px;height:14px}
+.composer{margin-top:4px}
+#attachPreview .att{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:8px;margin-bottom:10px;background:var(--soft)}
+.attthumb{width:64px;height:64px;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:#fff;flex:0 0 auto}
+.attthumb img,.attthumb video{width:100%;height:100%;object-fit:cover;display:block}
+.attmeta{flex:1;min-width:0;font-size:13px}
+.attmeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attmeta span{color:var(--muted);font-size:12px}
+.thinking{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13.5px}
+.thinking i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;animation:blink 1s infinite}
+.thinking i:nth-child(2){animation-delay:.2s}.thinking i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
 </style>
 </head>
 <body>
@@ -219,7 +250,9 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
   </div>
   <nav class="mainnav" id="nav"><div class="wrap">
     <button class="navbtn on" data-view="services">البرامج</button>
+    <button class="navbtn" data-view="chat">اكتب</button>
     <button class="navbtn" data-view="projects">المشاريع</button>
+    <button class="muse-btn" id="btn-muse" data-act="muse" aria-label="Muse" title="Muse (Meta)"></button>
   </div></nav>
 </header>
 
@@ -244,6 +277,32 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
       <button class="btn quiet sm" data-act="restoreSvc">رجّع الافتراضية</button>
     </div>
   </section>
+  <section id="view-chat" hidden>
+    <div class="card pad chathead">
+      <div class="row wrap-r">
+        <h4 style="font-size:17px">اكتب مع Gemini</h4>
+        <span class="sp"></span>
+        <select id="chatModel" aria-label="الموديل" style="width:auto;min-width:150px">
+          <option value="fast">سريع</option>
+          <option value="strong">أقوى</option>
+        </select>
+        <button class="btn sm" data-act="keySettings"><span id="i-key"></span> المفتاح</button>
+      </div>
+      <div class="muted small" id="chatKeyLine" style="margin-top:8px"></div>
+    </div>
+    <div id="chatlog" class="chatlog"></div>
+    <div class="card pad composer">
+      <div id="attachPreview"></div>
+      <textarea id="chatInput" rows="3" spellcheck="false" placeholder="اكتب طلبك هنا… وارفق صورة أو فيديو لو محتاج"></textarea>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <button class="btn sm" data-act="attach"><span id="i-clip"></span> إرفاق صورة أو فيديو</button>
+        <span class="sp"></span>
+        <button class="btn primary" data-act="send" id="btnSend"><span id="i-send"></span> إرسال</button>
+      </div>
+      <div class="muted small" style="margin-top:8px">الشات محتاج إنترنت. باقي البرنامج شغال أوفلاين.</div>
+    </div>
+    <input type="file" id="chatFile" accept="image/*,video/*" hidden>
+  </section>
   <section id="view-home" hidden>
     <div class="homebar">
       <button class="btn primary" id="btn-new"><span id="i-plus"></span> مشروع جديد</button>
@@ -264,7 +323,7 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
   <span class="logo"><svg viewBox="0 0 24 24"><path d="M4 18l8-8 4 4-8 8z"/><path d="M14 4h6v6"/></svg></span>
   <span>تطوير <b>Our Goal</b> — 01229080711</span>
   <span class="sp"></span>
-  <span id="footver">الإصدار 1.1.0 · بناء 2</span>
+  <span id="footver"></span>
 </div></footer>
 
 <div class="ov" id="ov"><div class="modal" id="modal"></div></div>
@@ -275,7 +334,7 @@ pre.sum{white-space:pre-wrap;word-break:break-word;background:var(--soft);border
 "use strict";
 /* ---------- ثوابت ---------- */
 const KEY = "warsha:data:v1";
-const VERSION = "1.1.0", BUILD = "2";
+const VERSION = "1.2.1", BUILD = "4";
 const AIS = ["Muse", "ChatGPT", "عبقرينو (Instinct)", "أخرى"];
 const VERDICTS = [["acc","مقبول"],["edit","محتاج تعديل"],["rej","مرفوض"]];
 const VNAME = {acc:"مقبول", edit:"محتاج تعديل", rej:"مرفوض"};
@@ -302,6 +361,9 @@ const ICON = {
   clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   folder:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  send:'<svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></svg>',
+  clip:'<svg viewBox="0 0 24 24"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg>',
+  key:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></svg>',
   link:'<svg viewBox="0 0 24 24"><path d="M10 13a4 4 0 0 0 6 .5l2-2a4 4 0 0 0-5.6-5.6L11 7"/><path d="M14 11a4 4 0 0 0-6-.5l-2 2A4 4 0 0 0 11.6 18L13 17"/></svg>'
 };
 const $ = s => document.querySelector(s);
@@ -317,7 +379,6 @@ const DEFAULT_SERVICES = [
   {id:"gemini", name:"Gemini", url:"https://gemini.google.com/app", logo:LOGOS.gemini, best:"بحث جوجل وصور وفيديو", types:["بحث","صور","فيديو","كتابة","كود","سكربت"], builtin:true, uses:0, lastUsed:0},
   {id:"flow", name:"Google Flow", url:"https://flow.google.com/", logo:LOGOS.flow, best:"فيديو وصور بموديلات جوجل", types:["فيديو","صور"], builtin:true, full:true, uses:0, lastUsed:0},
   {id:"claude", name:"Claude", url:"https://claude.ai/new", promptUrl:"https://claude.ai/new?q={q}", logo:LOGOS.claude, best:"الكتابة الطويلة والكود بدقة", types:["كتابة","كود","بحث","سكربت"], builtin:true, uses:0, lastUsed:0},
-  {id:"muse", name:"Muse (Meta)", url:"https://muse.ai/", logo:LOGOS.muse, best:"بينفّذ مهام لوحده: إيميلات وحجوزات وبحث", types:["كتابة","بحث","سكربت"], builtin:true, uses:0, lastUsed:0},
   {id:"instinct", name:"Instinct", url:"https://app.instinct.com/", logo:LOGOS.instinct, best:"اللي بتكلمه هنا: ملفات وكود وبحث", types:["كتابة","كود","بحث","سكربت"], builtin:true, uses:0, lastUsed:0}
 ];
 function normService(x){
@@ -326,6 +387,75 @@ function normService(x){
     initials:String(x.initials||""), best:String(x.best||""),
     types:(Array.isArray(x.types)?x.types:[]).filter(t=>TYPES.indexOf(t)>=0),
     builtin:!!x.builtin, full:!!x.full, uses:Number(x.uses)||0, lastUsed:Number(x.lastUsed)||0};
+}
+/* ---------- ميوز: متاح في دول معينة بس ---------- */
+const MUSE_COUNTRIES = ["US","CA","GB","JP","SG","MX","AU"];
+const COUNTRY_AR = {US:"أمريكا", CA:"كندا", GB:"بريطانيا", JP:"اليابان", SG:"سنغافورة", MX:"المكسيك", AU:"أستراليا",
+  EG:"مصر", SA:"السعودية", AE:"الإمارات", KW:"الكويت", QA:"قطر", BH:"البحرين", OM:"عمان", JO:"الأردن", LB:"لبنان",
+  IQ:"العراق", SY:"سوريا", PS:"فلسطين", YE:"اليمن", SD:"السودان", LY:"ليبيا", TN:"تونس", DZ:"الجزائر", MA:"المغرب",
+  TR:"تركيا", IN:"الهند", PK:"باكستان", ID:"إندونيسيا", MY:"ماليزيا", PH:"الفلبين", TH:"تايلاند", KR:"كوريا الجنوبية",
+  CN:"الصين", DE:"ألمانيا", FR:"فرنسا", ES:"إسبانيا", IT:"إيطاليا", NL:"هولندا", BE:"بلجيكا", CH:"سويسرا",
+  AT:"النمسا", SE:"السويد", NO:"النرويج", DK:"الدنمارك", FI:"فنلندا", IE:"أيرلندا", PL:"بولندا", PT:"البرتغال",
+  GR:"اليونان", RU:"روسيا", BR:"البرازيل", ZA:"جنوب أفريقيا", NG:"نيجيريا", KE:"كينيا", NZ:"نيوزيلندا", CA2:"كندا"};
+let geo = {at:0, code:"", ok:false};
+let geoP = null;
+const geoName = c => COUNTRY_AR[c] || "بلدك";
+const GEO_PROVIDERS = [
+  ["https://ipwho.is/", j => (j && j.success !== false) ? j.country_code : ""],
+  ["https://api.country.is/", j => j && j.country],
+  ["https://get.geojs.io/v1/ip/country.json", j => j && j.country]
+];
+const museOK = () => MUSE_COUNTRIES.indexOf(geo.code) >= 0;
+function geoFetch(url, pick, ms){
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), Math.max(900, ms));
+  return fetch(url, {signal: ctl.signal, cache: "no-store", headers: {Accept: "application/json"}})
+    .then(r => { if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(j => { const c = pick(j); if(!c) throw new Error("no country"); return String(c).toUpperCase(); })
+    .finally(() => clearTimeout(to));
+}
+function geoCheck(force){
+  const ttl = !geo.ok ? 5*60000 : (museOK() ? 30*60000 : 60000);
+  if(!force && geo.ok && Date.now() - geo.at < ttl) return Promise.resolve(geo);
+  if(geoP) return geoP;
+  if(navigator.onLine === false){ geo = {at:Date.now(), code:"", ok:false}; return Promise.resolve(geo); }
+  const deadline = Date.now() + 5000;
+  geoP = (async () => {
+    let code = "";
+    for(const g of GEO_PROVIDERS){
+      const left = deadline - Date.now();
+      if(left < 500) break;
+      try{ code = await geoFetch(g[0], g[1], left); break; }catch(e){}
+    }
+    geo = code ? {at: Date.now(), code, ok: true} : {at: Date.now(), code:"", ok:false};
+    geoP = null;
+    return geo;
+  })();
+  return geoP;
+}
+const MUSE = {name:"Muse (Meta)", url:"https://muse.ai/"};
+function openMuseTab(){
+  let w = null;
+  try{ w = window.open(MUSE.url, "_blank"); }catch(e){}
+  if(!w){
+    const a = document.createElement("a");
+    a.href = MUSE.url; a.target = "_blank"; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  const pr = (state.prompt || "").trim();
+  if(!pr){ toast("اتفتح Muse"); return; }
+  copyText(pr).then(ok => toast(ok ? "اتفتح Muse والبرومبت على الكليبورد" : "اتفتح Muse — انسخ البرومبت يدوي"));
+}
+async function openMuse(){
+  const g = await geoCheck();
+  if(!g.ok || MUSE_COUNTRIES.indexOf(g.code) >= 0) return openMuseTab();
+  museBlocked();
+}
+function museBlocked(){
+  const c = esc(geoName(geo.code));
+  openModal(`<div class="mh"><h3>Muse (Meta)</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+    <div class="mb"><div class="vpnnote">${ICON.info}<span>ميوز مش شغال في ${c} — شغّل VPN على أمريكا أو كندا أو بريطانيا.</span></div></div>
+    <div class="mf"><button class="btn primary" data-act="museOpen">${ICON.spark} افتح برضه</button><a class="btn quiet" href="https://windscribe.com/features/chrome" target="_blank" rel="noopener">${ICON.link} إضافة Windscribe على كروم</a><button class="btn quiet" data-act="museRetry">شغّلت VPN؟ جرّب تاني</button></div>`);
 }
 /* ---------- بيانات البداية ---------- */
 function seed(){
@@ -395,22 +525,24 @@ function seed(){
 
 /* ---------- الحالة والتخزين ---------- */
 let state = load();
-const ui = {screen:"services", filter:"active", q:"", pid:null, tab:"prompt", taskEdit:false};
+const ui = {screen:"services", filter:"active", q:"", pid:null, tab:"prompt", taskEdit:false, att:null, sending:false};
 
 function load(){
   try{
     const raw = localStorage.getItem(KEY);
     if(raw) return normalize(JSON.parse(raw));
   }catch(e){}
-  const s = {projects:seed(), services:DEFAULT_SERVICES.map(normService), prompt:"", svcType:"all", lastBackupAt:null, theme:"light"};
+  const s = {projects:seed(), services:DEFAULT_SERVICES.map(normService), prompt:"", svcType:"all", chat:[], chatModel:"fast", lastBackupAt:null, theme:"light"};
   try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
 function normalize(d){
   d = d && typeof d === "object" ? d : {};
   const s = {projects:Array.isArray(d.projects)?d.projects:[], lastBackupAt:d.lastBackupAt||null, theme:d.theme==="dark"?"dark":"light",
-    services:(Array.isArray(d.services)?d.services:DEFAULT_SERVICES).map(normService).filter(Boolean),
-    prompt: typeof d.prompt==="string"?d.prompt:"", svcType: TYPES.indexOf(d.svcType)>=0?d.svcType:"all"};
+    services:(Array.isArray(d.services)?d.services:DEFAULT_SERVICES).map(normService).filter(x => x && x.id !== "muse"),
+    prompt: typeof d.prompt==="string"?d.prompt:"", svcType: TYPES.indexOf(d.svcType)>=0?d.svcType:"all",
+    chat: (Array.isArray(d.chat)?d.chat:[]).filter(m => m && (m.role==="user"||m.role==="model"||m.role==="error")).map(m => ({id:m.id||uid(), role:m.role, text:String(m.text||""), model:m.model||"", ts:m.ts||Date.now(), att:m.att||null})).slice(-60),
+    chatModel: d.chatModel==="strong"?"strong":"fast"};
   s.projects = s.projects.map(normProject).filter(Boolean);
   return s;
 }
@@ -670,7 +802,7 @@ function aboutModal(){
         <span class="brand"><span class="mark" style="width:44px;height:44px"><svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"><path d="M14.7 6.3a3.5 3.5 0 0 0 4.6 4.6l-8.2 8.2a2.2 2.2 0 0 1-3.1-3.1z"/><path d="M3 21l3-3"/></svg></span></span>
         <div><h3 style="font-size:19px">ورشة</h3><div class="muted small">شغل الـAI كله في مكان واحد</div></div>
       </div>
-      <div class="kv"><span>الإصدار</span><b>${VERSION} · بناء ${BUILD}</b></div>
+      <div class="kv"><span>الإصدار</span><b>${arNum(VERSION)} · بناء ${arNum(BUILD)}</b></div>
       <div class="kv"><span>التخزين</span><span>على جهازك بس — مفيش سيرفر ولا حساب</span></div>
       <div class="kv"><span>آخر نسخة احتياطية</span><span>${state.lastBackupAt ? arDate(state.lastBackupAt, true) : "لسه مفيش"}</span></div>
       <div class="kv"><span>البرامج</span><span>${arNum(state.services.length)} برنامج</span></div>
@@ -683,7 +815,8 @@ function aboutModal(){
 /* ---------- العمليات ---------- */
 function exportData(){
   const payload = {app:"warsha", version:VERSION, build:BUILD, exportedAt:new Date().toISOString(),
-    projects:state.projects, services:state.services, prompt:state.prompt, svcType:state.svcType};
+    projects:state.projects, services:state.services, prompt:state.prompt, svcType:state.svcType,
+    chat:state.chat, chatModel:state.chatModel};
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -709,9 +842,12 @@ async function importFile(file){
     services: (raw && Array.isArray(raw.services)) ? raw.services : state.services,
     prompt: (raw && typeof raw.prompt === "string") ? raw.prompt : state.prompt,
     svcType: (raw && raw.svcType) ? raw.svcType : state.svcType,
+    chat: (raw && Array.isArray(raw.chat)) ? raw.chat : state.chat,
+    chatModel: (raw && raw.chatModel) ? raw.chatModel : state.chatModel,
     lastBackupAt: Date.now(), theme: state.theme
   });
   state.projects = n.projects; state.services = n.services; state.prompt = n.prompt; state.svcType = n.svcType;
+  state.chat = n.chat; state.chatModel = n.chatModel;
   state.lastBackupAt = Date.now(); ui.pid = null;
   save(); closeModal(); renderHome(); toast("تم الاستيراد");
 }
@@ -726,6 +862,8 @@ function moveProject(id, dir){
 document.addEventListener("click", async e => {
   const vBtn = e.target.closest("#oVerdict button");
   if(vBtn){ $$("#oVerdict button").forEach(b => b.classList.toggle("on", b === vBtn)); return; }
+  const svBtn = e.target.closest("#svVerdict button");
+  if(svBtn){ $$("#svVerdict button").forEach(b => b.classList.toggle("on", b === svBtn)); return; }
   const stBtn = e.target.closest("#sTypes button");
   if(stBtn){ stBtn.classList.toggle("on"); return; }
   const typeBtn = e.target.closest("[data-type]");
@@ -740,6 +878,39 @@ document.addEventListener("click", async e => {
     if(act === "closeModal") return closeModal();
     if(act === "confirmOk"){ const r = confirmResolve; confirmResolve = null; closeModal(); if(r) r(true); return; }
     if(act === "theme"){ state.theme = state.theme === "dark" ? "light" : "dark"; save(); applyTheme(); return; }
+    if(act === "keySettings") return keyModal();
+    if(act === "saveKey"){
+      const v = ($("#keyInput").value || "").trim();
+      if(!v){ toast("الصق المفتاح الأول"); return; }
+      setKey(v); const st = $("#keyStatus"); if(st) st.textContent = "المفتاح متسجل على الجهاز ✓";
+      renderKeyLine(); toast("اتحفظ المفتاح على الجهاز");
+      return;
+    }
+    if(act === "clearKey"){ setKey(""); const st = $("#keyStatus"); if(st) st.textContent = "اتمسح — لسه مفيش مفتاح"; renderKeyLine(); toast("اتمسح المفتاح"); return; }
+    if(act === "testKey"){
+      const v = ($("#keyInput").value || "").trim() || getKey();
+      if(!v){ toast("حط المفتاح الأول"); return; }
+      const st = $("#keyStatus"); if(st) st.textContent = "بجرّب المفتاح…";
+      try{
+        await callGemini(MODELS.fast.id, [{role:"user", parts:[{text:"قول: تمام"}]}], v, 45000);
+        setKey(v); if(st) st.textContent = "المفتاح شغال ✓"; renderKeyLine(); toast("المفتاح شغال ✓");
+      }catch(err){ if(st) st.textContent = err.message; toast(err.message); }
+      return;
+    }
+    if(act === "attach") return $("#chatFile").click();
+    if(act === "delAtt"){ ui.att = null; renderAttachPreview(); return; }
+    if(act === "send") return sendChat();
+    if(act === "copyAnswer"){ const m = state.chat.find(x => x.id === id); if(!m) return; (await copyText(m.text)) ? toast("اتنسخ الرد") : toast("مش قادر أنسخ"); return; }
+    if(act === "saveAnswer"){ const m = state.chat.find(x => x.id === id); if(m) saveAnswerModal(m); return; }
+    if(act === "saveAnswerTo"){
+      const m = state.chat.find(x => x.id === id), p2 = proj($("#svProject").value);
+      if(!m || !p2) return;
+      const desc = ($("#svDesc").value || "").trim() || String(m.text).slice(0,240);
+      const vd = ($("#svVerdict .on") || {}).dataset;
+      p2.outputs.push({id:uid(), ai: m.model || "Gemini", date: todayISO(), desc, link:"", verdict: vd ? vd.v : "acc", at: Date.now()});
+      touch(p2); closeModal(); toast("اتحفظ في «" + p2.name + "»");
+      return;
+    }
     if(act === "clearPrompt"){ state.prompt = ""; save(); renderServices(); toast("اتمسح"); return; }
     if(act === "addSvc") return serviceForm(null);
     if(act === "editSvc"){ const q = svc(id); if(q) serviceForm(q); return; }
@@ -764,6 +935,9 @@ document.addEventListener("click", async e => {
       state.services = state.services.filter(x => x.id !== id); save(); renderServices(); toast("اتشال");
       return;
     }
+    if(act === "muse") return openMuse();
+    if(act === "museOpen"){ closeModal(); return openMuseTab(); }
+    if(act === "museRetry"){ geo = {at:0, code:"", ok:false}; closeModal(); return openMuse(); }
     if(act === "restoreSvc"){
       const have = state.services.map(x => x.id);
       const missing = DEFAULT_SERVICES.filter(d => have.indexOf(d.id) < 0);
@@ -896,11 +1070,14 @@ function syncChrome(){
   if(vS) vS.hidden = scr !== "services";
   if(vH) vH.hidden = scr !== "projects";
   if(vP) vP.hidden = scr !== "project";
+  const vC = document.getElementById("view-chat");
+  if(vC) vC.hidden = scr !== "chat";
   if(bk) bk.style.display = scr === "project" ? "none" : "";
   $$("#nav .navbtn").forEach(b => b.classList.toggle("on", b.dataset.view === (scr === "project" ? "projects" : scr)));
 }
 function renderCurrent(){
-  if(ui.screen === "services") renderServices();
+  if(ui.screen === "chat") renderChat();
+  else if(ui.screen === "services") renderServices();
   else if(ui.screen === "project") renderProject();
   else renderHome();
 }
@@ -979,6 +1156,163 @@ function serviceForm(s){
   const f = $("#sName"); if(f) f.focus();
 }
 
+
+/* ---------- الشات (Gemini API) ---------- */
+const CHAT_KEY = "warsha:key:v1";
+const MODELS = {fast:{id:"gemini-helium", label:"سريع"}, strong:{id:"gemini-4-carbon", label:"أقوى"}};
+function getKey(){ try{ return localStorage.getItem(CHAT_KEY) || ""; }catch(e){ return ""; } }
+function setKey(v){ try{ if(v) localStorage.setItem(CHAT_KEY, v); else localStorage.removeItem(CHAT_KEY); }catch(e){} }
+function fmtSize(n){
+  if(!n) return "";
+  if(n < 1024) return arNum(n) + " بايت";
+  if(n < 1048576) return arNum(Math.round(n/1024)) + " ك.ب";
+  return arNum(Math.round(n/1048576)) + " م.ب";
+}
+function modelLabel(){ const m = MODELS[state.chatModel] || MODELS.fast; return "Gemini — " + m.label; }
+function renderChat(){
+  ui.screen = "chat";
+  syncChrome(); applyTheme();
+  const sel = $("#chatModel"); if(sel) sel.value = state.chatModel || "fast";
+  renderChatLog(); renderAttachPreview(); renderKeyLine();
+}
+function renderKeyLine(){
+  const has = !!getKey();
+  const line = $("#chatKeyLine");
+  if(line) line.textContent = (has ? "المفتاح متسجل على جهازك ✓ — " : "لسه مفيش مفتاح — اضغط «المفتاح» وحطّه مرة واحدة. ") +
+    "الاستهلاك على حسابك في جوجل، والشات محتاج إنترنت.";
+}
+function renderChatLog(){
+  const log = $("#chatlog"); if(!log) return;
+  if(!state.chat.length && !ui.sending){
+    log.innerHTML = `<div class="empty card">${ICON.spark}<div><b>ابدأ أول طلب</b></div><div class="small">اكتب طلبك، ارفق صورة أو فيديو لو محتاج، وابعته لـGemini من غير ما تسيب البرنامج.</div></div>`;
+    return;
+  }
+  log.innerHTML = state.chat.map(m => {
+    if(m.role === "error") return `<div class="msg err"><div class="who">مشكلة</div><div class="txt">${esc(m.text)}</div></div>`;
+    const mine = m.role === "user";
+    return `<div class="msg ${mine?"me":"ai"}">
+      <div class="who">${mine ? "إنت" : esc(m.model || modelLabel())}${m.att ? " · " + esc(m.att.name) : ""}</div>
+      <div class="txt">${esc(m.text)}</div>
+      ${mine ? "" : `<div class="macts">
+        <button class="btn sm" data-act="copyAnswer" data-id="${m.id}">${ICON.copy} نسخ</button>
+        <button class="btn sm" data-act="saveAnswer" data-id="${m.id}">${ICON.folder} حفظ كمخرج</button>
+      </div>`}
+    </div>`;
+  }).join("") + (ui.sending ? `<div class="msg ai"><div class="who">${esc(modelLabel())}</div><div class="thinking"><i></i><i></i><i></i> بيفكر…</div></div>` : "");
+  log.scrollIntoView({block:"end", behavior:"smooth"});
+}
+function renderAttachPreview(){
+  const box = $("#attachPreview"); if(!box) return;
+  const a = ui.att;
+  if(!a){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="att">
+    <div class="attthumb">${a.kind === "image" ? `<img src="${a.dataUrl}" alt="">` : `<video src="${a.dataUrl}" muted playsinline preload="metadata"></video>`}</div>
+    <div class="attmeta"><b>${esc(a.name)}</b><span>${esc(a.kind === "image" ? "صورة" : "فيديو")} · ${fmtSize(a.size)}</span></div>
+    <button class="icon-btn" data-act="delAtt" aria-label="شيل المرفق">${ICON.x}</button>
+  </div>`;
+}
+function setSending(on){
+  ui.sending = !!on;
+  const b = $("#btnSend");
+  if(b){ b.disabled = !!on; b.innerHTML = on ? "بيبعت…" : `<span id="i-send"></span> إرسال`; if(!on){ const sp = $("#i-send"); if(sp) sp.innerHTML = ICON.send; } }
+  renderChatLog();
+}
+async function callGemini(modelId, contents, key, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 180000);
+  let res;
+  try{
+    res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent", {
+      method: "POST",
+      headers: {"Content-Type":"application/json", "x-goog-api-key": key},
+      body: JSON.stringify({contents}),
+      signal: ctrl.signal
+    });
+  }catch(e){
+    clearTimeout(timer);
+    if(e && e.name === "AbortError") throw new Error("الطلب خد وقت طويل — جرّب تاني أو ابعت حاجة أصغر");
+    throw new Error("مفيش اتصال بالإنترنت — الشات محتاج نت");
+  }
+  clearTimeout(timer);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  const apiMsg = (data && data.error && data.error.message) || "";
+  if(!res.ok){
+    const st = res.status;
+    if(st === 400 && /api key not valid|api_key_invalid|invalid api key/i.test(apiMsg)) throw new Error("المفتاح مش صح — راجع المفتاح من زر «المفتاح»");
+    if(st === 400 && /payload|too large|exceed|size/i.test(apiMsg)) throw new Error("الملف كبير على الطلب — جرّب صورة أصغر أو فيديو أقصر");
+    if(st === 403) throw new Error("المفتاح مش مسموح له بالموديل ده — جرّب «سريع»");
+    if(st === 404) throw new Error("اسم الموديل مش موجود — جرّب «سريع»");
+    if(st === 429) throw new Error("خلصت حصة الاستخدام دلوقتي — استنى شوية أو جرّب «سريع»");
+    if(st >= 500) throw new Error("سيرفر جوجل مشغول — جرّب تاني بعد شوية");
+    throw new Error("حصل خطأ (" + st + ")" + (apiMsg ? ": " + String(apiMsg).slice(0,120) : ""));
+  }
+  const block = data && data.promptFeedback && data.promptFeedback.blockReason;
+  if(block) throw new Error("جوجل رفضت الطلب (" + block + ") — جرّب صياغة تانية");
+  const cand = data && data.candidates && data.candidates[0];
+  const txt = (cand && cand.content && cand.content.parts) ? cand.content.parts.map(p => p.text || "").join("") : "";
+  if(!txt.trim()) throw new Error("مفيش رد من الموديل — جرّب تاني");
+  return txt.trim();
+}
+async function sendChat(){
+  if(ui.sending) return;
+  const box = $("#chatInput");
+  const text = (box.value || "").trim();
+  const att = ui.att;
+  if(!text && !att){ toast("اكتب رسالة الأول"); box.focus(); return; }
+  const key = getKey();
+  if(!key){ keyModal(); toast("حط مفتاح Gemini الأول"); return; }
+  const mk = MODELS[state.chatModel] ? state.chatModel : "fast";
+  const modelId = MODELS[mk].id;
+  const parts = [];
+  if(text) parts.push({text});
+  if(att) parts.push({inline_data:{mime_type:att.mime, data:String(att.dataUrl).split(",")[1] || ""}});
+  const hist = state.chat.filter(m => m.role === "user" || m.role === "model").slice(-10).map(m => ({role: m.role === "model" ? "model" : "user", parts:[{text: m.text || "(مرفق)"}]}));
+  const contents = hist.concat([{role:"user", parts}]);
+  state.chat.push({id:uid(), role:"user", text: text || "(مرفق)", ts:Date.now(), att: att ? {name:att.name, mime:att.mime, kind:att.kind} : null});
+  if(state.chat.length > 60) state.chat = state.chat.slice(-60);
+  save();
+  box.value = ""; ui.att = null;
+  renderAttachPreview(); setSending(true);
+  try{
+    const answer = await callGemini(modelId, contents, key);
+    state.chat.push({id:uid(), role:"model", text:answer, model:"Gemini — " + MODELS[mk].label, ts:Date.now()});
+    if(state.chat.length > 60) state.chat = state.chat.slice(-60);
+    save();
+  }catch(err){
+    state.chat.push({id:uid(), role:"error", text: err && err.message ? err.message : "حصل خطأ غير متوقع", ts:Date.now()});
+    save();
+  }finally{
+    setSending(false);
+  }
+}
+function keyModal(){
+  const k = getKey();
+  openModal(`<div class="mh"><h3>مفتاح Gemini</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+    <div class="mb">
+      <p class="muted small" style="margin:0 0 12px">المفتاح بيتحفظ على جهازك بس — مش في الكود ولا في أي نسخة احتياطية. والاستهلاك على حسابك في جوجل.</p>
+      <div class="field"><label>المفتاح</label><input type="password" id="keyInput" value="${esc(k)}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
+      <div class="row wrap-r" style="gap:8px">
+        <button class="btn sm primary" data-act="saveKey">حفظ المفتاح</button>
+        <button class="btn sm" data-act="testKey">اختبر المفتاح</button>
+        <button class="btn sm quiet" data-act="clearKey">امسح المفتاح</button>
+      </div>
+      <div class="muted small" id="keyStatus" style="margin-top:10px">${k ? "المفتاح متسجل على الجهاز ✓" : "لسه مفيش مفتاح"}</div>
+      <p class="muted small" style="margin:12px 0 0">لو معندكش مفتاح: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+    </div>`);
+}
+function saveAnswerModal(msg){
+  if(!state.projects.length){ toast("مفيش مشاريع — اعمل مشروع الأول"); return; }
+  const def = ui.pid || state.projects[0].id;
+  openModal(`<div class="mh"><h3>حفظ كمخرج</h3><button class="icon-btn" data-act="closeModal" aria-label="إغلاق">${ICON.x}</button></div>
+    <div class="mb">
+      <div class="field"><label>المشروع</label><select id="svProject">${state.projects.map(p => `<option value="${p.id}" ${p.id === def ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>الوصف اللي هيتسجل</label><textarea id="svDesc" rows="3">${esc(String(msg.text).slice(0,240))}</textarea></div>
+      <div class="field"><label>الحكم</label><div class="seg" id="svVerdict"><button type="button" class="on" data-v="acc">مقبول</button><button type="button" data-v="edit">محتاج تعديل</button><button type="button" data-v="rej">مرفوض</button></div></div>
+    </div>
+    <div class="mf"><button class="btn primary" data-act="saveAnswerTo" data-id="${msg.id}">حفظ</button><button class="btn quiet" data-act="closeModal">إلغاء</button></div>`);
+}
+
 /* ---------- الحفظ التلقائي والاختصارات ---------- */
 let pTimer = null;
 document.addEventListener("input", e => {
@@ -996,6 +1330,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("keydown", e => {
   if(e.key === "Escape" && $("#ov").classList.contains("on")) return closeModal();
+  if(e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.id === "chatInput"){ e.preventDefault(); sendChat(); }
   if(e.key === "Enter" && e.target.id === "wText"){ e.preventDefault(); const b = document.querySelector('[data-act="addWait"]'); if(b) b.click(); }
   if(e.key === "Enter" && e.target.id === "taskInput"){ e.preventDefault(); const b = document.querySelector('[data-act="taskSave"]'); if(b) b.click(); }
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); save(); toast("اتحفظ"); }
@@ -1040,13 +1375,34 @@ function init(){
   });
   $("#q").addEventListener("input", e => { ui.q = e.target.value; renderHome(); });
   $("#file").addEventListener("change", e => { const f = e.target.files[0]; if(f) importFile(f); e.target.value = ""; });
+  $("#chatFile").addEventListener("change", e => {
+    const f = e.target.files[0]; e.target.value = "";
+    if(!f) return;
+    const isImg = /^image\//.test(f.type), isVid = /^video\//.test(f.type);
+    if(!isImg && !isVid){ toast("الملف لازم يكون صورة أو فيديو"); return; }
+    const limit = isImg ? 12*1024*1024 : 25*1024*1024;
+    if(f.size > limit){ toast((isVid ? "الفيديو" : "الصورة") + " كبيرة — الحد " + (isImg ? "١٢" : "٢٥") + " ميجا، جرّب ملف أصغر"); return; }
+    const r = new FileReader();
+    r.onload = () => { ui.att = {name:f.name || "ملف", mime:f.type, size:f.size, kind: isImg ? "image" : "video", dataUrl:r.result}; renderAttachPreview(); };
+    r.onerror = () => toast("مش قادر أقرا الملف");
+    r.readAsDataURL(f);
+  });
+  $("#chatModel").addEventListener("change", e => { state.chatModel = e.target.value === "strong" ? "strong" : "fast"; save(); toast("الموديل: " + MODELS[state.chatModel].label); });
   $("#nav").addEventListener("click", e => {
     const b = e.target.closest("[data-view]"); if(!b) return;
-    if(b.dataset.view === "services") renderServices(); else renderHome();
+    if(b.dataset.view === "services") renderServices();
+    else if(b.dataset.view === "chat") renderChat();
+    else renderHome();
   });
+  const im = $("#btn-muse"); if(im) im.innerHTML = `<img src="${LOGOS.muse}" alt="">`;
+  const fv = $("#footver"); if(fv) fv.textContent = "الإصدار " + arNum(VERSION) + " · بناء " + arNum(BUILD);
   const ia = $("#i-addsvc"); if(ia) ia.innerHTML = ICON.plus;
+  const ik = $("#i-key"); if(ik) ik.innerHTML = ICON.key;
+  const ic = $("#i-clip"); if(ic) ic.innerHTML = ICON.clip;
+  const is2 = $("#i-send"); if(is2) is2.innerHTML = ICON.send;
   applyTheme();
   renderServices();
+  geoCheck().catch(() => {});
   initPWA();
 }
 init();
