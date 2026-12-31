@@ -1,5 +1,5 @@
 /* استوديو إنستنكت — service worker */
-const CACHE = "instudio-v1.0.0-build-1";
+const CACHE = "instudio-v1.1.0";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
